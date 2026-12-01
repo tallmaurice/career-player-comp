@@ -1,0 +1,8 @@
+# Career Player Comp
+
+> Career Player Comp reads your resume, asks eight questions and writes a 2K-style scouting report naming the NBA or WNBA player your career resembles. No account; nothing you submit is stored. Made by Maurice Peebles (https://mauricepeebles.com/) and published by Drapetomania LLC (https://drapetomania.run/).
+
+- Launched July 2026. About 15,000 careers scouted in its first week and 16,400+ since, with no paid promotion.
+- Each report includes an overall rating, badges, a contract, a draft slot and a scouting write-up.
+- Sister product: Career Music Comp (https://careermusiccomp.com/).
+- Contact: hello@careerplayercomp.com

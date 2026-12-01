@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
   title: "Career Player Comp",
   description:
-    "Find out which NBA player your career makes you. Upload your LinkedIn, answer 8 questions, get a scouting report that reads your work history the way a front office reads a prospect. No account, nothing stored.",
+    "Find out which NBA or WNBA player your career makes you. Upload your resume or LinkedIn, answer 8 questions, get a scouting report that reads your work history the way a front office reads a prospect. No account, nothing stored.",
   openGraph: {
     title: "Career Player Comp — What player is your career?",
     description:
@@ -39,6 +39,30 @@ export const metadata: Metadata = {
   },
 };
 
+
+// Structured data for search and answer engines: what this is, who made it, who publishes it.
+const JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Career Player Comp",
+  "url": "https://careerplayercomp.com/",
+  "description": "Upload a resume, answer eight questions, and get a 2K-style scouting report naming the NBA or WNBA player your career resembles. Nothing you submit is stored.",
+  "applicationCategory": "EntertainmentApplication",
+  "operatingSystem": "Web",
+  "creator": {
+    "@type": "Person",
+    "@id": "https://mauricepeebles.com/#person",
+    "name": "Maurice Peebles",
+    "url": "https://mauricepeebles.com/"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "@id": "https://drapetomania.run/#org",
+    "name": "Drapetomania LLC",
+    "url": "https://drapetomania.run/"
+  }
+};
+
 export default function RootLayout({
   children,
 }: {
@@ -51,6 +75,10 @@ export default function RootLayout({
         <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="preload" href="/fonts/barlow-condensed-700-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }}
+        />
       </head>
       <body>
         {children}
