@@ -129,6 +129,17 @@ const ANSWER_ORDER: (keyof QuizAnswers)[] = [
   "q10",
 ];
 
+/** Today's month and year (New York time). The model has no clock, so a role
+ *  marked "present" was being counted to whatever year the model assumed
+ *  (12/11/2026: a 2011-present career came back as "eleven years", 14 seasons).
+ *  Lives in the per-request message, not the cached system prompt. */
+export function todayLine(now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "long", year: "numeric" }).formatToParts(now);
+  const month = parts.find((p) => p.type === "month")?.value ?? "";
+  const year = parts.find((p) => p.type === "year")?.value ?? String(now.getFullYear());
+  return `TODAY: ${month} ${year}. A role marked "present" or "current" runs through ${year}: count its years, and the career's seasons, up to ${year}.`;
+}
+
 /**
  * Compose the per-request user message: career data + the 10 answers + lens.
  * Labels carry the dimension the prompt expects (ALTITUDE, etc.) but NOT the
@@ -162,6 +173,8 @@ export function buildUserMessage(
     buildRosterBlock(candidates),
     "",
     careerBlock,
+    "",
+    todayLine(),
     "",
     "ANSWERS:",
     answerLines,
