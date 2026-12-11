@@ -140,6 +140,25 @@ export function todayLine(now: Date = new Date()): string {
   return `TODAY: ${month} ${year}. A role marked "present" or "current" runs through ${year}: count its years, and the career's seasons, up to ${year}.`;
 }
 
+/** The career's span, computed from the dated lines (12/11/2026). With only
+ *  TODAY in the message, a 2011-present career still read "eleven years" in the
+ *  prose. Education lines are skipped so a degree year doesn't stretch it. */
+export function careerSpanLine(careerText: string, now: Date = new Date()): string | null {
+  const year = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric" }).format(now));
+  const EDU = /\b(education|university|college|school|degree|b\.?a\.?|b\.?s\.?|m\.?b\.?a|a\.?a\.?s|bachelor|master|ph\.?d|diploma|certificat)/i;
+  let first = Infinity;
+  let last = -Infinity;
+  for (const line of careerText.split("\n")) {
+    if (EDU.test(line)) continue;
+    const ys = [...line.matchAll(/\b(19[5-9]\d|20\d\d)\b/g)].map((m) => Number(m[1])).filter((y) => y <= year);
+    if (/\b(present|current|now)\b/i.test(line)) ys.push(year);
+    for (const y of ys) { first = Math.min(first, y); last = Math.max(last, y); }
+  }
+  if (!Number.isFinite(first) || last - first < 1) return null;
+  const span = last - first;
+  return `CAREER SPAN (computed from the dates above, education left out): ${first} to ${last}, ${span} years. Any count of years or seasons in your output uses this number, give or take one.`;
+}
+
 /**
  * Compose the per-request user message: career data + the 10 answers + lens.
  * Labels carry the dimension the prompt expects (ALTITUDE, etc.) but NOT the
@@ -175,6 +194,7 @@ export function buildUserMessage(
     careerBlock,
     "",
     todayLine(),
+    ...(career ? [careerSpanLine(career)].filter((l): l is string => !!l) : []),
     "",
     "ANSWERS:",
     answerLines,
