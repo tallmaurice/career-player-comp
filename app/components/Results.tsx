@@ -416,7 +416,7 @@ export default function Results({
       share?: (data: ShareData) => Promise<void>;
       canShare?: (data: ShareData) => boolean;
     };
-    const shareText = comp.screenshot_line;
+    const shareText = `${comp.screenshot_line}\nhttps://careerplayercomp.com`;
     const shareTitle = `Career Player Comp — ${comp.player_name}`;
 
     // 1) Try sharing the actual PNG file (best result on mobile) — the tall
