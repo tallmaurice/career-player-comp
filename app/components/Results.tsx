@@ -29,6 +29,7 @@ import type {
 import { useEffect, useState } from "react";
 import { useTilt } from "@/lib/useTilt";
 import { useIsMobile } from "@/lib/useIsMobile";
+import { SHARE_URL } from "@/lib/fromCard";
 
 // ---- creator / B2B links (muted, scouting-doc style) ------------------------
 // TODO(maurice): confirm the real creator URL before launch. Defaults to the
@@ -416,7 +417,7 @@ export default function Results({
       share?: (data: ShareData) => Promise<void>;
       canShare?: (data: ShareData) => boolean;
     };
-    const shareText = `${comp.screenshot_line}\nhttps://careerplayercomp.com`;
+    const shareText = `${comp.screenshot_line}\n${SHARE_URL}`;
     const shareTitle = `Career Player Comp — ${comp.player_name}`;
 
     // 1) Try sharing the actual PNG file (best result on mobile) — the tall

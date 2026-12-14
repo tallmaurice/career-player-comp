@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
+import FromCardTracker from "./components/FromCardTracker";
 import "./globals.css";
 
 const SITE_URL =
@@ -83,6 +84,7 @@ export default function RootLayout({
       <body>
         {children}
         <Analytics />
+        <FromCardTracker />
       </body>
     </html>
   );
