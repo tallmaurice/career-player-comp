@@ -24,6 +24,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import type { Comp, QuizAnswers } from "@/lib/types";
+import { finalizeFacts } from "@/lib/engine/report-facts";
 import { SYSTEM_STRING, buildUserMessage, parseComp, PLAYER_POOL } from "@/lib/engine";
 import { retrieveCandidates } from "@/lib/engine/retrieval";
 import { runVoiceRepair } from "@/lib/engine/voice-checks";
@@ -508,6 +509,8 @@ export async function POST(req: Request): Promise<Response> {
       );
     }
     comp = await voiceRepair(anthropic, comp, careerText, controller.signal);
+    // Career length, STATUS (from OVR) and the file number are set in code, last.
+    comp = finalizeFacts(comp, careerText);
     const scouted = await recordScouted(ip);
     if (paidPass && paidSession) {
       await burnPass(paidSession);

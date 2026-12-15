@@ -129,6 +129,9 @@ export interface Comp {
   front_office_fit: string;
   /** Describes the reaction the card is built to produce. */
   comp_tone: string;
+  /** This report's own file number, e.g. "2026-4471" (set by the server from
+   *  the report; older/shared payloads may lack it and the screens recompute). */
+  file_no?: string;
 }
 
 // ---- Quiz answers -----------------------------------------------------------

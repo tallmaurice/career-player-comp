@@ -30,6 +30,7 @@ import { useEffect, useState } from "react";
 import { useTilt } from "@/lib/useTilt";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { SHARE_URL } from "@/lib/fromCard";
+import { fileNo } from "@/lib/engine/report-facts";
 import { trackMadeReport, trackSharedCard } from "@/lib/funnel";
 
 // ---- creator / B2B links (muted, scouting-doc style) ------------------------
@@ -64,6 +65,7 @@ function encodeCardComp(comp: Comp): string {
     stat_line: comp.stat_line,
     contract: comp.contract,
     draft: comp.draft,
+    file_no: comp.file_no,
   };
   const json = JSON.stringify(slim);
   const b64 = btoa(
@@ -271,7 +273,7 @@ function buildReportHTML(comp: Comp): string {
   .foot { margin-top: 30px; padding-top: 12px; border-top: 1px solid #d8d2c2; font: 400 12px 'JetBrains Mono', monospace; letter-spacing: .12em; color: #a8a090; text-transform: uppercase; }
 </style></head>
 <body><div class="doc">
-  <div class="top"><span>Career Player Comp · Scouting Report</span><span class="file">File No. 2026-4471</span></div>
+  <div class="top"><span>Career Player Comp · Scouting Report</span><span class="file">File No. ${esc(comp.file_no ?? fileNo(comp))}</span></div>
   <h1>${esc(comp.player_name)}</h1>
   <div class="pos">${esc(comp.position_era)}</div>
   <div class="arch">${esc(comp.archetype_title)}</div>
@@ -322,6 +324,7 @@ export default function Results({
   // for a beat (the copy is otherwise invisible to the user).
   const [copied, setCopied] = useState(false);
 
+  const fileNoText = comp.file_no ?? fileNo(comp);
   const badges = comp.badges.slice(0, 3);
   const reportParagraphs = toParagraphs(comp.full_report);
   const stat = {
@@ -887,7 +890,7 @@ export default function Results({
                   letterSpacing: "0.18em",
                 }}
               >
-                FILE No. 2026-4471
+                FILE No. {fileNoText}
               </div>
             </div>
 
@@ -940,7 +943,7 @@ export default function Results({
               letterSpacing: "0.18em",
             }}
           >
-            [ END OF REPORT · FILE No. 2026-4471 · CLAUDE S. ]
+            [ END OF REPORT · FILE No. {fileNoText} · CLAUDE S. ]
           </div>
         </div>
       </div>
@@ -1271,7 +1274,7 @@ export default function Results({
               letterSpacing: "0.18em",
             }}
           >
-            [ END OF REPORT · FILE No. 2026-4471 ]
+            [ END OF REPORT · FILE No. {fileNoText} ]
           </div>
         </div>
 
@@ -1307,7 +1310,7 @@ export default function Results({
               letterSpacing: "0.18em",
             }}
           >
-            FILE No. 2026-4471
+            FILE No. {fileNoText}
           </div>
         </div>
 
@@ -1339,6 +1342,7 @@ function CardTilt({
   stat: { seasons: string; teams: string; pivots: string; status: string };
   mobile?: boolean;
 }) {
+  const fileNoText = comp.file_no ?? fileNo(comp);
   // Pointer + touch tilt, reduced-motion-aware. The resting lean
   // (rotateX(-5deg) rotateY(8deg)) and the eased snap-back live in .tilt-card.
   const { wrapRef, cardRef } = useTilt();
@@ -1418,7 +1422,7 @@ function CardTilt({
           className="layer-z1 file-no"
           style={mobile ? { marginBottom: 16, fontSize: 12 } : { marginBottom: 22 }}
         >
-          FILE No. 2026-4471
+          FILE No. {fileNoText}
         </div>
 
         {/* player_name + OVR/POT hero badge (2K-style overall rating) */}

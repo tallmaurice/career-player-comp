@@ -29,8 +29,9 @@
 
 import type { Comp } from "@/lib/types";
 import { FEW_SHOT_EXAMPLES } from "./system-prompt";
+import { careerYears, numberWord } from "./report-facts";
 
-export type VoiceProblem = "pronoun" | "isnt-shape" | "count" | "crutch" | "copy" | "theme" | "banned" | "pair" | "call-shape";
+export type VoiceProblem = "pronoun" | "isnt-shape" | "count" | "crutch" | "copy" | "theme" | "banned" | "pair" | "call-shape" | "years";
 
 /** One passage to rewrite: a sentence (or two, for the two-sentence shape)
  *  inside the field at `path` ("card_summary", "badges.1.earned_by", ...).
@@ -224,6 +225,25 @@ function counts(sentence: string): string[] {
   return out;
 }
 
+
+// Career length stated as a number that is not the résumé's. Only a count of
+// years/seasons in a sentence that talks about the career as a whole, and only
+// near the real number (a distant one is a different claim: "2 years at ESPN").
+const NUM_WORD_TO_N: Record<string, number> = Object.fromEntries(Array.from({ length: 41 }, (_, n) => [numberWord(n), n]).filter(([w]) => /^[a-z]+$/.test(w as string)));
+const CAREER_YEARS = /\b(\d{1,2}|[a-z]+)[\s-]+(?:years?|seasons?)\b/gi;
+const WHOLE_CAREER = /\b(?:career|experience|veteran|in the (?:business|industry|game|league|field)|total|tenure|all told)\b/i;
+export function wrongCareerLength(sentence: string, years: number): string[] {
+  if (!WHOLE_CAREER.test(sentence)) return [];
+  const out: string[] = [];
+  for (const m of sentence.matchAll(CAREER_YEARS)) {
+    const raw = m[1].toLowerCase();
+    const n = /^\d+$/.test(raw) ? Number(raw) : NUM_WORD_TO_N[raw];
+    if (n === undefined || n === years) continue;
+    if (n >= years - 5 && n <= years + 2) out.push(m[0]);
+  }
+  return out;
+}
+
 // The tag closer: ", which is the most...", ", which is exactly what...", ", which is what...".
 const CRUTCH = /,\s+which\s+(?:is|was|might be|may be|could be|would be|is probably|is basically|is somehow|is also|is just)\s+(?:exactly|precisely|what|the\s+(?:most|least|only|single|best|worst|first|(?!(?:rest|interest|honest|request|forest|contest|protest|harvest|modest|guest|test|west|chest|quest|nest)\b)[a-z]+est))\b/gi;
 
@@ -320,6 +340,7 @@ export function findVoiceIssues(comp: Comp, careerText: string, opts: { skip?: V
   const person = new Set(personPaths(comp));
   const sents = sentencesOf(comp);
   const hits: Hit[] = [];
+  const yearsOfExp = careerText.trim() ? (careerYears(careerText)?.years ?? null) : null;
 
   sents.forEach((s, i) => {
     if (checkPronouns && person.has(s.path) && PRONOUN.test(s.text)) hits.push({ ...s, problem: "pronoun" });
@@ -345,6 +366,10 @@ export function findVoiceIssues(comp: Comp, careerText: string, opts: { skip?: V
     if (on("count")) {
       const c = counts(s.text);
       if (c.length) hits.push({ ...s, problem: "count", note: `counts ${c.map((x) => `"${x}"`).join(", ")}; name them instead` });
+    }
+    if (on("years") && yearsOfExp !== null) {
+      const w = wrongCareerLength(s.text, yearsOfExp);
+      if (w.length) hits.push({ ...s, problem: "years", note: `says ${w.map((x) => `"${x}"`).join(", ")}; the career is ${yearsOfExp} years (${numberWord(yearsOfExp)}) from the résumé's dates, so say that number` });
     }
     if (on("copy")) {
       const run = copiedRun(s.text);
@@ -415,9 +440,10 @@ Problems:
 - banned: the passage uses a phrase the report may not (the notes name it). Say the plain thing.
 - theme: this joke or image is already in other fields (the notes say which). Throw that joke away. Pick one résumé fact the notes' joke does not touch (a specific project, a title, a place, a skill, an oddity) and write a new joke from it, in the same form and about the same length: a badge label stays a short Title Case label, a weakness stays a weakness. A theme rewrite must not mention leaving, staying, loyalty, handing off, titles or keeping score if the notes name that joke, even in passing. No two theme rewrites use the same fact.
 
+- years: the passage gives the length of the career as a number that is not the résumé's. The notes give the right one; say that number.
 - pair: a badge's label and its earned_by are one badge. One of them is being rewritten, so rewrite both together: the label names what the new earned_by earns, and the earned_by explains the new label. A label stays a short Title Case label.
 
-Facts: a rewrite may use only facts that are already in the résumé or in the report. Do not add a name, a place, an employer, a person, a title or a number that appears in neither. If a note says a rewrite used facts that are in neither, redo it without them.
+Facts: a rewrite may use only facts that are already in the résumé or in the report. Do not add a name, a place, an employer, a person, a title or a number that appears in neither. A number stays attached to the claim it came with in the résumé: never move a figure to another claim or job, and never present a sitewide or company-wide figure as one team's or vertical's. If a note says a rewrite used facts that are in neither, redo it without them.
 
 Every rewrite: the funny part ends the sentence, with no sentence after it that explains it; no advice; no count of employers or stops; years only as the résumé's dates give them; nothing that says what something isn't, then what it is.
 

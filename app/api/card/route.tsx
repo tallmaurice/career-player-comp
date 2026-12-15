@@ -24,6 +24,7 @@ import type { ReactNode } from "react";
 import satori from "satori";
 import { Resvg } from "@resvg/resvg-js";
 import type { Comp, Badge, BadgeCategory } from "@/lib/types";
+import { fileNo } from "@/lib/engine/report-facts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -550,7 +551,7 @@ function buildCard(comp: Comp, w: number, h: number): El {
                   color: C.faint,
                   letterSpacing: "0.18em",
                 },
-                "FILE No. 2026-4471",
+                `FILE No. ${comp.file_no || fileNo(comp)}`,
               ),
             ],
           ),

@@ -12,6 +12,7 @@
 import type { Comp, QuizAnswers } from "@/lib/types";
 import type { BadgeTier, Contract, Draft, SeasonStat } from "@/lib/types";
 import { SYSTEM_PROMPT } from "./system-prompt";
+import { careerYears, numberWord } from "./report-facts";
 import type { PlayerTags, TaggedPlayer } from "./retrieval";
 import poolJson from "./player-pool.json";
 
@@ -144,19 +145,10 @@ export function todayLine(now: Date = new Date()): string {
  *  TODAY in the message, a 2011-present career still read "eleven years" in the
  *  prose. Education lines are skipped so a degree year doesn't stretch it. */
 export function careerSpanLine(careerText: string, now: Date = new Date()): string | null {
-  const year = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric" }).format(now));
-  const EDU = /\b(education|university|college|school|degree|b\.?a\.?|b\.?s\.?|m\.?b\.?a|a\.?a\.?s|bachelor|master|ph\.?d|diploma|certificat)/i;
-  let first = Infinity;
-  let last = -Infinity;
-  for (const line of careerText.split("\n")) {
-    if (EDU.test(line)) continue;
-    const ys = [...line.matchAll(/\b(19[5-9]\d|20\d\d)\b/g)].map((m) => Number(m[1])).filter((y) => y <= year);
-    if (/\b(present|current|now)\b/i.test(line)) ys.push(year);
-    for (const y of ys) { first = Math.min(first, y); last = Math.max(last, y); }
-  }
-  if (!Number.isFinite(first) || last - first < 1) return null;
-  const span = last - first;
-  return `CAREER SPAN (computed from the dates above, education left out): ${first} to ${last}, ${span} years. Any count of years or seasons in your output uses this number, give or take one.`;
+  const span = careerYears(careerText, now);
+  if (!span) return null;
+  const { first, last, years } = span;
+  return `YEARS OF EXPERIENCE: ${years} (${numberWord(years)}), computed from the dates above (${first} to ${last}, education left out). This is the career's length, exactly. Every time any field states how long the career is, in digits or words, it says ${years}, with no "give or take" and no other number.`;
 }
 
 /**

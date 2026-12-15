@@ -13,6 +13,6 @@ test("todayLine names the month and year in New York time", () => {
 
 test("careerSpanLine counts from the first dated job to present, skipping education", () => {
   const cv = "Operations Manager, Riverside Logistics (2019-present)\nWarehouse Associate, Riverside Logistics (2011-2015)\nEducation: A.A.S. Supply Chain Management, Middlesex County College, 2007.";
-  assert.match(careerSpanLine(cv, new Date("2026-12-11T15:00:00Z")), /2011 to 2026, 15 years/);
+  assert.match(careerSpanLine(cv, new Date("2026-12-11T15:00:00Z")), /YEARS OF EXPERIENCE: 15 .*2011 to 2026/);
   assert.equal(careerSpanLine("No dates here", new Date("2026-12-11T15:00:00Z")), null);
 });
