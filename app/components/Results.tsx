@@ -30,6 +30,7 @@ import { useEffect, useState } from "react";
 import { useTilt } from "@/lib/useTilt";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { SHARE_URL } from "@/lib/fromCard";
+import { trackMadeReport, trackSharedCard } from "@/lib/funnel";
 
 // ---- creator / B2B links (muted, scouting-doc style) ------------------------
 // TODO(maurice): confirm the real creator URL before launch. Defaults to the
@@ -310,6 +311,10 @@ export default function Results({
   // Match the desktop vs 390px mobile artboard with one component, flipping live
   // across the shared 768px breakpoint (see @/lib/useIsMobile).
   const isMobile = useIsMobile();
+  // Funnel count: one /made-report per rendered report (see @/lib/funnel).
+  useEffect(() => {
+    trackMadeReport(comp);
+  }, [comp]);
   // After Share fires, the tip copy softens from the long pitch to the short
   // post-share line (mirrors the export's data-tip-target / .tip-soft swap).
   const [shared, setShared] = useState(false);
@@ -400,6 +405,7 @@ export default function Results({
 
   const downloadBoth = async () => {
     setShared(true);
+    trackSharedCard();
     try {
       await downloadCardPng();
     } catch {
@@ -430,6 +436,7 @@ export default function Results({
           const file = new File([blob], fileName, { type: "image/png" });
           if (!navAny.canShare || navAny.canShare({ files: [file] })) {
             await navAny.share({ title: shareTitle, text: shareText, files: [file] });
+            trackSharedCard();
             return;
           }
         }
@@ -445,6 +452,7 @@ export default function Results({
           text: shareText,
           url: new URL(cardUrlFeed, window.location.origin).toString(),
         });
+        trackSharedCard();
         return;
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") return;
@@ -457,6 +465,7 @@ export default function Results({
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(absolute);
+        trackSharedCard();
         setCopied(true);
         window.setTimeout(() => setCopied(false), 2000);
         return;
@@ -464,6 +473,7 @@ export default function Results({
     } catch {
       // clipboard blocked — fall through to download
     }
+    trackSharedCard();
     try {
       await downloadCardPng();
     } catch {
@@ -473,6 +483,7 @@ export default function Results({
 
   const handleDownload = async () => {
     setShared(true);
+    trackSharedCard();
     try {
       await downloadCardPng();
     } catch {
