@@ -29,9 +29,9 @@
 
 import type { Comp } from "@/lib/types";
 import { FEW_SHOT_EXAMPLES } from "./system-prompt";
-import { careerYears, numberWord } from "./report-facts";
+import { careerYears, numberWord, statusForOvr, descriptorTierClash, draftSlot, draftNoteClash } from "./report-facts";
 
-export type VoiceProblem = "pronoun" | "isnt-shape" | "count" | "crutch" | "copy" | "theme" | "banned" | "pair" | "call-shape" | "years";
+export type VoiceProblem = "pronoun" | "isnt-shape" | "count" | "crutch" | "copy" | "theme" | "banned" | "pair" | "call-shape" | "years" | "tier" | "slot";
 
 /** One passage to rewrite: a sentence (or two, for the two-sentence shape)
  *  inside the field at `path` ("card_summary", "badges.1.earned_by", ...).
@@ -371,6 +371,15 @@ export function findVoiceIssues(comp: Comp, careerText: string, opts: { skip?: V
       const w = wrongCareerLength(s.text, yearsOfExp);
       if (w.length) hits.push({ ...s, problem: "years", note: `says ${w.map((x) => `"${x}"`).join(", ")}; the career is ${yearsOfExp} years (${numberWord(yearsOfExp)}) from the résumé's dates, so say that number` });
     }
+    if (on("tier") && s.path === "contract.descriptor" && typeof comp.ovr === "number") {
+      const w = descriptorTierClash(s.text, comp.ovr);
+      if (w.length) hits.push({ ...s, problem: "tier", note: `says ${w.map((x) => `"${x}"`).join(", ")}, but this report's STATUS is ${statusForOvr(comp.ovr).toUpperCase()} (OVR ${comp.ovr}); describe a deal that fits that status and drop the other tier's name` });
+    }
+    if (on("slot") && s.path === "draft.note") {
+      const slot = draftSlot(comp.draft?.pick ?? "");
+      const w = draftNoteClash(s.text, comp.draft?.pick ?? "");
+      if (slot && w.length) hits.push({ ...s, problem: "slot", note: `says ${w.map((x) => `"${x}"`).join(", ")}, but the pick is ${slot.ordinal} overall: ${slot.band} in round ${slot.round}; say that, or drop the round position` });
+    }
     if (on("copy")) {
       const run = copiedRun(s.text);
       if (run) hits.push({ ...s, problem: "copy", note: `repeats "${run}" from the examples` });
@@ -441,9 +450,11 @@ Problems:
 - theme: this joke or image is already in other fields (the notes say which). Throw that joke away. Pick one résumé fact the notes' joke does not touch (a specific project, a title, a place, a skill, an oddity) and write a new joke from it, in the same form and about the same length: a badge label stays a short Title Case label, a weakness stays a weakness. A theme rewrite must not mention leaving, staying, loyalty, handing off, titles or keeping score if the notes name that joke, even in passing. No two theme rewrites use the same fact.
 
 - years: the passage gives the length of the career as a number that is not the résumé's. The notes give the right one; say that number.
+- tier: the contract descriptor names a deal tier other than the report's STATUS. The notes give the STATUS; describe a deal that fits it.
+- slot: the draft note says a round or place in the round that is not the pick's. The notes give the right one; say that, or drop it.
 - pair: a badge's label and its earned_by are one badge. One of them is being rewritten, so rewrite both together: the label names what the new earned_by earns, and the earned_by explains the new label. A label stays a short Title Case label.
 
-Facts: a rewrite may use only facts that are already in the résumé or in the report. Do not add a name, a place, an employer, a person, a title or a number that appears in neither. A number stays attached to the claim it came with in the résumé: never move a figure to another claim or job, and never present a sitewide or company-wide figure as one team's or vertical's. If a note says a rewrite used facts that are in neither, redo it without them.
+Facts: a rewrite may use only facts that are already in the résumé or in the report. Do not add a name, a place, an employer, a person, a title or a number that appears in neither. A number stays attached to the claim it came with in the résumé: never move a figure to another claim or job, and never present a sitewide or company-wide figure as one team's or vertical's. Counts and behaviors attributed to the person ("six times", "every time", "handed it off", "left once it was built", a playbook, a habit) must come from the résumé or the quiz answers. A read of their personality may stay, but as the scout's read ("reads like", "the tape suggests"), never as a fact about what they did. If the résumé does not give the count or the behavior, drop it or turn it into that read. If a note says a rewrite used facts that are in neither, redo it without them.
 
 Every rewrite: the funny part ends the sentence, with no sentence after it that explains it; no advice; no count of employers or stops; years only as the résumé's dates give them; nothing that says what something isn't, then what it is.
 

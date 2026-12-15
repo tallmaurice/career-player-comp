@@ -51,6 +51,82 @@ export function statusForOvr(ovr: number): string {
   return "Veteran Minimum";
 }
 
+
+// ---- Contract descriptor vs STATUS ----------------------------------------------
+
+// Words in a contract descriptor that name a deal tier. A descriptor that names a
+// tier other than the STATUS's contradicts it ("Fair starter deal" under MAX
+// CONTRACT, 12/15/2026). Max and Supermax are one family.
+const TIER_WORDS: Array<[string, RegExp]> = [
+  ["max", /\b(?:super-?max|max(?:imum)?(?:\s+(?:contract|deal))?)\b/i],
+  ["starter", /\bstarter\b/i],
+  ["mid", /\bmid-?\s?level\b/i],
+  ["role", /\brole[\s-]+player\b/i],
+  ["min", /\b(?:veteran[\s-]+minimum|vet[\s-]+min(?:imum)?|minimum[\s-]+(?:deal|contract)|prove-?\s?it|rookie[\s-]+scale)\b/i],
+];
+const tierFamily = (status: string): string =>
+  /max/i.test(status) ? "max" : /starter/i.test(status) ? "starter" : /mid/i.test(status) ? "mid" : /role/i.test(status) ? "role" : "min";
+
+/** The tier words in `descriptor` that name a tier other than the STATUS for this OVR. */
+export function descriptorTierClash(descriptor: string, ovr: number): string[] {
+  const mine = tierFamily(statusForOvr(ovr));
+  const out: string[] = [];
+  for (const [fam, re] of TIER_WORDS) {
+    const m = descriptor.match(re);
+    if (fam !== mine && m) out.push(m[0]);
+  }
+  return out;
+}
+
+const TIER_FALLBACK: Record<string, string> = {
+  max: "Top-of-the-market money for a career that earned it",
+  starter: "A starter's deal for a career that has held its spot",
+  mid: "A mid-level deal for steady work",
+  role: "A role player's deal for useful work",
+  min: "A minimum deal for a career still proving itself",
+};
+
+// ---- Draft slot -------------------------------------------------------------------
+
+export type DraftSlot = { n: number; round: 1 | 2; inRound: number; band: "early" | "mid" | "late"; ordinal: string; label: string };
+const ord = (n: number): string => {
+  const t = n % 100;
+  const s = t >= 11 && t <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
+  return `${n}${s}`;
+};
+
+/** The overall pick number in a draft.pick string -> its round, place in the round
+ *  and early/mid/late (thirds of 30). null for Undrafted or anything outside 1-60. */
+export function draftSlot(pick: string): DraftSlot | null {
+  if (/undrafted/i.test(pick)) return null;
+  const m = pick.match(/\b(\d{1,2})(?:st|nd|rd|th)?\b/);
+  const n = m ? Number(m[1]) : 0;
+  if (n < 1 || n > 60) return null;
+  const round = n <= 30 ? 1 : 2;
+  const inRound = n - (round - 1) * 30;
+  const band = inRound <= 10 ? "early" : inRound <= 20 ? "mid" : "late";
+  return { n, round, inRound, band, ordinal: ord(n), label: `${ord(n)} overall (${band} round ${round})` };
+}
+
+// "late second", "early round 2", "mid-first", "late in the second round", "first round", "lottery".
+const SLOT_WORDS = /\b(?:(early|mid|middle|late)(?:[\s-]+in)?(?:[\s-]+the)?[\s-]+(?:(first|second|1st|2nd)(?:[\s-]+round)?|round[\s-]+(1|2|one|two))|(first|second)[\s-]+round|lottery)\b/gi;
+
+/** Round words in a draft note that disagree with the pick number. */
+export function draftNoteClash(note: string, pick: string): string[] {
+  const slot = draftSlot(pick);
+  if (!slot) return [];
+  const out: string[] = [];
+  for (const m of note.matchAll(SLOT_WORDS)) {
+    const word = (m[2] ?? m[3] ?? m[4] ?? "").toLowerCase();
+    if (!word && !/lottery/i.test(m[0])) continue;
+    const r = /^(?:first|1st|1|one)$/.test(word) ? 1 : /^(?:second|2nd|2|two)$/.test(word) ? 2 : slot.round;
+    const band = m[1] ? (m[1].toLowerCase() === "middle" ? "mid" : m[1].toLowerCase()) : slot.band;
+    const lottery = /lottery/i.test(m[0]) && slot.n > 14;
+    if (r !== slot.round || band !== slot.band || lottery) out.push(m[0]);
+  }
+  return out;
+}
+
 /** A short stable number for one report: the same report always gets the same
  *  one. Hashes the player, archetype, ratings and the résumé text; the year is
  *  the report's year. Format "2026-4471". */
@@ -68,8 +144,24 @@ export function fileNo(comp: Pick<Comp, "player_name" | "archetype_title" | "ovr
  *  (the one career length), STATUS (from OVR) and the file number. */
 export function finalizeFacts(comp: Comp, careerText: string, now: Date = new Date()): Comp {
   const span = careerYears(careerText, now);
+  // Backstops for the two fields the copy desk may have left contradicting a fact
+  // (the check names the passage; this only fires when its rewrite didn't hold).
+  const slot = comp.draft ? draftSlot(comp.draft.pick) : null;
+  let draft = comp.draft;
+  if (draft && slot) {
+    const phrase = `${slot.band} ${slot.round === 1 ? "first" : "second"}`;
+    let note = draft.note;
+    for (const bad of draftNoteClash(note, draft.pick)) note = note.replace(bad, () => phrase);
+    draft = { ...draft, pick: slot.label, note };
+  }
+  let contract = comp.contract;
+  if (contract && descriptorTierClash(contract.descriptor ?? "", comp.ovr).length) {
+    contract = { ...contract, descriptor: TIER_FALLBACK[tierFamily(statusForOvr(comp.ovr))] };
+  }
   return {
     ...comp,
+    ...(draft ? { draft } : {}),
+    ...(contract ? { contract } : {}),
     file_no: fileNo(comp, careerText, now),
     stat_line: {
       ...comp.stat_line,

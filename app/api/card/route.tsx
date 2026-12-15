@@ -149,7 +149,10 @@ function buildCard(comp: Comp, w: number, h: number): El {
   // frame. story can breathe.
   const nameSize = story ? 132 : 64;
   const archSize = story ? 40 : 24;
-  const summarySize = story ? 30 : 19;
+  // A short summary on the tall card leaves a big empty band above the stats, so
+  // it runs larger the shorter it is (a long one keeps the smaller size).
+  const sumLen = (comp.card_summary ?? "").length;
+  const summarySize = story ? (sumLen < 200 ? 40 : sumLen < 300 ? 36 : sumLen < 400 ? 32 : sumLen < 480 ? 30 : 27) : 19;
 
   const mono = "JetBrains Mono";
   const display = "Barlow Condensed";
@@ -195,7 +198,7 @@ function buildCard(comp: Comp, w: number, h: number): El {
 
   // contract/draft deal cell: label, short text value, optional small note.
   const dealCell = (label: string, value: string, note: string, accent = false) =>
-    el("div", { display: "flex", flexDirection: "column", flex: 1 }, [
+    el("div", { display: "flex", flexDirection: "column", width: "45%", flexShrink: 0, flexGrow: 0, marginLeft: accent ? "10%" : 0 }, [
       el(
         "div",
         {
@@ -215,6 +218,8 @@ function buildCard(comp: Comp, w: number, h: number): El {
           fontSize: story ? 26 : 18,
           color: accent ? C.green : C.ink,
           textTransform: "uppercase",
+          flexWrap: "wrap",
+          width: "100%",
         },
         value,
       ),
@@ -228,6 +233,8 @@ function buildCard(comp: Comp, w: number, h: number): El {
               letterSpacing: "0.08em",
               textTransform: "uppercase",
               marginTop: 4,
+              width: "100%",
+              flexWrap: "wrap",
             },
             note,
           )
@@ -242,9 +249,15 @@ function buildCard(comp: Comp, w: number, h: number): El {
       : ct.years.trim().toUpperCase()
     : "";
   const contractValue = [ct?.value, yrs].filter(Boolean).join(" · ");
-  const contractNote = (ct?.descriptor ?? "").toUpperCase();
+  // A hard cap so a long note can't push the footer off the card.
+  const capNote = (t: string, max = 260): string => {
+    const x = t.trim();
+    if (x.length <= max) return x;
+    return x.slice(0, max).replace(/\s+\S*$/, "").replace(/[,;:\s]+$/, "") + "...";
+  };
+  const contractNote = capNote(ct?.descriptor ?? "").toUpperCase();
   const draftPick = (comp.draft?.pick ?? "").toUpperCase();
-  const draftNote = (comp.draft?.note ?? "").toUpperCase();
+  const draftNote = capNote(comp.draft?.note ?? "").toUpperCase();
   // Show the contract/draft row only on the tall STORY card. The wide FEED
   // (1200x630) is just the OG/link teaser and has no vertical room for it — that
   // row is what was overflowing and cutting off the stat line on download.
@@ -471,6 +484,9 @@ function buildCard(comp: Comp, w: number, h: number): El {
               );
             }),
           ),
+          // free space is split above and below the summary, so a short report
+          // gets two even gaps instead of one empty band above the stats.
+          el("div", { flex: 1, minHeight: 0 }),
           // card summary
           el(
             "div",
@@ -482,7 +498,7 @@ function buildCard(comp: Comp, w: number, h: number): El {
               color: C.body,
               width: "100%",
               flexShrink: 0,
-              marginBottom: story ? 40 : 14,
+              marginBottom: story ? 0 : 14,
             },
             comp.card_summary,
           ),
