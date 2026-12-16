@@ -63,11 +63,13 @@ const REPAIR_MODEL = process.env.REPAIR_MODEL || "claude-sonnet-5-5";
 // Sonnet 5.5's "off" is between_tools (it rejects "disabled"); Haiku 5.5 thinks unless told not to.
 const REPAIR_THINKING = REPAIR_MODEL.includes("sonnet-5") ? ({ type: "between_tools" } as const) : ({ type: "disabled" } as const);
 const REPAIR_MAX_TOKENS = 2000;
-// The claim check (lib/engine/claim-check.ts): after the draft, cheap Haiku calls (the sentences in 2 runs,
-// each read twice, all at once) list the HARD facts about the person the résumé doesn't support: counts,
-// durations, titles, employers, superlatives, life events. Those ride the voice repair call; the sentences the
-// repair wrote are re-checked once; whatever still carries a flagged fact is cut. Soft reads are left alone.
-// Every step fails open: an error or a slow call means the report ships with what the other steps did.
+// The claim check (lib/engine/claim-check.ts): after the draft, cheap Haiku calls (sentences in 3 runs, each read
+// 3 times, all at once) plus code floors (counts, employer order, spans from the résumé's dates, quiz answers
+// turned around) list the HARD facts about the person the résumé doesn't support. Those ride the voice repair
+// call, which rewrites a flagged short field WHOLE (filler lines too); the sentences it wrote are re-checked;
+// a field the cut would leave empty (or a filler line) is written again whole in one rewrite call, re-checked;
+// whatever is still flagged is cut without padding (a field left empty gets the résumé's own closest line).
+// Soft reads are left alone. Every step fails open.
 const CLAIM_MODEL = process.env.CLAIM_MODEL || "claude-haiku-5-5";
 const CLAIM_MAX_TOKENS = 3000;
 const CLAIM_TIMEOUT_MS = 15_000;
@@ -322,6 +324,18 @@ function claimCall(client: Anthropic, signal: AbortSignal, usage?: { in: number;
   };
 }
 
+/** The rewrite desk's one call (a field the backstop would otherwise empty is written again whole): the repair model. */
+function rewriteCall(client: Anthropic, signal: AbortSignal, usage?: { in: number; out: number; called: boolean }) {
+  return async (system: string, user: string): Promise<string> => {
+    const msg = await client.messages.create(
+      { model: REPAIR_MODEL, max_tokens: REPAIR_MAX_TOKENS, thinking: REPAIR_THINKING as never, system, messages: [{ role: "user", content: user }] },
+      { signal: AbortSignal.any([signal, AbortSignal.timeout(25_000)]) },
+    );
+    if (usage) { usage.called = true; usage.in += msg.usage?.input_tokens ?? 0; usage.out += msg.usage?.output_tokens ?? 0; }
+    return textFromMessage(msg);
+  };
+}
+
 async function voiceRepair(
   client: Anthropic,
   comp: Comp,
@@ -543,16 +557,19 @@ export async function POST(req: Request): Promise<Response> {
     const draftComp = comp;
     const claimUsage = { in: 0, out: 0 };
     const repairUsage = { in: 0, out: 0, called: false };
+    const rewriteUsage = { in: 0, out: 0, called: false };
     let stage: ClaimStage | null = null;
     try {
       stage = await runClaimStage(
         comp, careerText, answers,
         claimCall(anthropic, controller.signal, claimUsage),
         (c, items) => voiceRepair(anthropic, c, careerText, controller.signal, items, repairUsage),
+        { rewrite: rewriteCall(anthropic, controller.signal, rewriteUsage) },
       );
       comp = stage.comp;
       if (!stage.checkOk) console.error("[generate-comp] claim check failed; the report went out with the code floor only");
       if (stage.cut.length) console.warn("[generate-comp] claim backstop cut:", stage.cut.map((c) => `${c.path}: ${c.text}`).join(" | "));
+      if (stage.filler.length) console.warn("[generate-comp] filler left:", stage.filler.map((f) => `${f.path}: ${f.text}`).join(" | "));
     } catch (err) {
       // runClaimStage fails open step by step; this is the last net, so the report still ships.
       console.error("[generate-comp] claim stage failed; sending the draft with the voice repair only:", err instanceof Error ? err.message : err);
@@ -568,7 +585,7 @@ export async function POST(req: Request): Promise<Response> {
       {
         comp,
         scouted: scouted ?? undefined,
-        ...(AUDIT ? { audit: { draft: draftComp, stage: stage && { claims: stage.claims, verify: stage.verify, cut: stage.cut, checkOk: stage.checkOk, calls: stage.calls, ms: stage.ms }, claimUsage, repairUsage } } : {}),
+        ...(AUDIT ? { audit: { draft: draftComp, stage: stage && { claims: stage.claims, verify: stage.verify, rewrite: stage.rewrite, cut: stage.cut, filler: stage.filler, checkOk: stage.checkOk, calls: stage.calls, ms: stage.ms }, claimUsage, repairUsage, rewriteUsage } } : {}),
       },
       { status: 200 },
     );

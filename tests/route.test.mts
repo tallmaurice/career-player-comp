@@ -47,7 +47,7 @@ beforeEach(() => ((globalThis as any).__fake = { calls: [], comp: JSON.stringify
 test("a short résumé keeps the 2400-token cap, and a clean report makes no repair call", async () => {
   const res = await post("Editor at a newspaper, 2015 to 2020.");
   assert.equal(res.status, 200);
-  // The draft, then the claim check (3 runs of sentences x 3 reads); nothing flagged, so no repair call and no re-check.
+  // The draft, then the claim check (fact desk 3 runs x 3 reads, no answers desk by default); nothing flagged, so no repair call and no re-check.
   assert.deepEqual(fake().calls.map((c: any) => c.kind), ["stream", ...Array(9).fill("create")]);
   assert.ok(fake().calls.slice(1).every((c: any) => c.claim));
   assert.equal(fake().calls[0].params.max_tokens, 2400);

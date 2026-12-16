@@ -11,7 +11,9 @@
 
 import type { Comp, QuizAnswers } from "@/lib/types";
 import { todayLine, careerSpanLine } from "./index";
-import { sentenceSpans, getAt, setAt, personPaths, prosePaths, type RepairItem } from "./voice-checks";
+import { sentenceSpans, getAt, setAt, personPaths, prosePaths, inventedFacts, type RepairItem } from "./voice-checks";
+import { QUESTIONS } from "@/lib/types";
+import { durationClaims, answerClaims, fillerHits, roles } from "./claim-floors";
 
 export type ClaimKind = "count" | "duration" | "title" | "employer" | "superlative" | "life_event" | "contradicted";
 
@@ -69,6 +71,32 @@ Supported means the résumé or answers state it, or it follows directly from th
 Go sentence by sentence. List only the hard facts that do NOT plainly match the résumé; skip the ones that clearly do. For each, write the résumé's own words on it first, then decide. Return JSON only:
 {"facts":[{"s":<sentence number>,"span":"<exact words from that sentence, copied character for character, at most 10 words>","resume":"<what the résumé or answers say on this, 12 words max, or 'nothing'>","ok":true|false,"kind":"count|duration|title|employer|superlative|life_event|contradicted"}]}
 ok is true when, on a second look, the résumé does support it; false when it does not. If nothing is off, return {"facts":[]}.`;
+
+/** The answers desk: one narrow job, run beside the fact desk (same moment, no added wait). The fact desk
+ *  missed "replaced rather than coached up" live when the answer was "Try to coach them up"; badge labels are
+ *  exempt there and are not here. */
+export const ANSWER_SYSTEM = `You are the answers desk for Career Player Comp, a comedy scouting report that compares a person's career to a basketball player. You get the person's quiz answers (each with its question) and the numbered sentences of the report. Find every sentence that TURNS AROUND or CONTRADICTS a quiz answer.
+
+Count it when:
+- a behavior is stated about the person as fact that is the opposite of an answer. Answer "Try to coach them up" vs "replaced rather than coached up", "cuts the weak link", a badge label "Rebuilds Teams Instead Of Coaching Them". Answer "Say it to their face, fast" vs "avoids the hard conversation". Answer "Stay out of it, not my call" vs "steps in".
+- an answer is reversed: who thinks what is swapped. "They think I have a plan, I'm improvising" means OTHER PEOPLE think there is a plan and the person says they improvise; "you describe it as a plan" or "your confidence says you planned it" turns that around. "They think I love this, I'm just good at it" means they do not claim to love it; "says she loves the work" turns it around. "They think I run more than I do" means others overrate their reach; "you say you run more than the tape shows" turns it around.
+- an answer is stretched into something it doesn't say ("built it from nothing" read as "built every place from nothing").
+
+Do NOT count: the scout's read of the gap between an answer and the résumé when it keeps the answer the right way round; jokes about the player; anything that matches the answer. Badge labels, strengths, weaknesses and season lines all count.
+
+Return JSON only: {"facts":[{"s":<sentence number>,"span":"<exact words from that sentence, character for character, at most 10 words>","resume":"<the answer it turns around>","ok":false,"kind":"contradicted"}]}. If nothing does, return {"facts":[]}.`;
+
+export function answerMessage(comp: Comp, _careerText: string, answers: Partial<QuizAnswers>, sents: ClaimSentence[]): string {
+  const ans = Object.entries(answers)
+    .filter(([, v]) => typeof v === "string" && v.trim())
+    .map(([k, v]) => `- ${QUESTIONS[Number(k.slice(1)) - 1]?.prompt ?? ANSWER_NAMES[k] ?? k} -> "${(v as string).trim()}"`)
+    .join("\n");
+  return [
+    `QUIZ ANSWERS (question -> their answer):\n${ans || "(none)"}`,
+    `PLAYER THE REPORT COMPARES THEM TO: ${comp.player_name}`,
+    `REPORT SENTENCES:\n${sents.map((x) => `${x.s}. [${x.path}] ${x.text}`).join("\n")}`,
+  ].join("\n\n");
+}
 
 const ANSWER_NAMES: Record<string, string> = {
   q1: "proudest work", q2: "how they pulled it off", q3: "crunch time", q4: "shape of the career", q5: "weak teammate",
@@ -161,29 +189,35 @@ export function parseClaims(reply: string, sents: ClaimSentence[]): ClaimRecord[
 }
 
 /** The unsupported claims as repair passages: one per sentence, every claim of that sentence in its notes. */
-export function claimRepairItems(records: ClaimRecord[]): RepairItem[] {
+export function claimRepairItems(records: ClaimRecord[], comp?: Comp, filler: Array<{ path: string; text: string; why: string }> = []): RepairItem[] {
   const bad = records.filter((r) => !r.ok);
   const items: RepairItem[] = [];
-  for (const r of bad) {
-    const note = `the résumé and answers do not support: ${r.claim}${r.why ? ` (${r.why})` : ""}${r.span ? `, in the words "${r.span}"` : ""}`;
-    const same = items.find((it) => it.path === r.path && it.text === r.sentence);
+  // Round 3: a short field (everything but the full report) goes to the repair WHOLE, so it comes back complete
+  // and on-voice instead of losing a sentence later. A full-report sentence still goes alone (a paragraph is
+  // long, and cutting one sentence from it leaves the paragraph standing).
+  const unit = (path: string, sentence: string) => {
+    if (!comp || path === "full_report") return sentence;
+    const field = getAt(comp, path);
+    return typeof field === "string" && field.includes(sentence) ? field : sentence;
+  };
+  const add = (path: string, text: string, note: string) => {
+    const same = items.find((it) => it.path === path && it.text === text);
     if (same) same.notes!.push(note);
-    else items.push({ id: String(items.length + 1), path: r.path, problems: ["claim"], text: r.sentence, notes: [note] });
+    else items.push({ id: String(items.length + 1), path, problems: ["claim"], text, notes: [note] });
+  };
+  for (const r of bad) {
+    const text = unit(r.path, r.sentence);
+    const note = `the résumé and answers do not support: ${r.claim}${r.why ? ` (${r.why})` : ""}${r.span ? `, in the words "${r.span}"` : ""}${text !== r.sentence ? `. This passage is the whole field: return it whole, complete and specific, with only supported facts` : ""}`;
+    add(r.path, text, note);
+  }
+  for (const f of filler) {
+    if (!comp || !f.text) continue;
+    add(f.path, f.path === "full_report" ? f.text : String(getAt(comp, f.path) ?? f.text), `"${f.text}" ${f.why === "a stock filler line" ? "is a stock line that could sit in anyone's report" : f.why}: write this field again from one specific résumé fact`);
   }
   return items;
 }
 
 // ---- Backstop -----------------------------------------------------------------
-
-// What a field becomes when its only sentence has to go.
-const FALLBACK: Record<string, string> = {
-  screenshot_line: "The tape is on file.",
-  archetype_title: "",
-  ovr_rationale: "The rating comes off the tape.",
-  front_office_fit: "The scout liked the film.",
-  "contract.descriptor": "A deal sized to the tape.",
-  "draft.note": "Pick set by where the career started.",
-};
 
 const norm = (t: string) => t.toLowerCase().replace(/[’]/g, "'").replace(/\s+/g, " ").trim();
 
@@ -203,19 +237,62 @@ export function survivors(comp: Comp, records: ClaimRecord[]): Array<{ path: str
   return out;
 }
 
-/** Cut the surviving sentences. A field with other sentences just loses the one; a strengths or weaknesses
- *  entry is dropped (the last one left gets the neutral line); any other single-sentence field gets its
- *  neutral line. Returns what was cut, for the log. */
-export function backstopClaims(comp: Comp, records: ClaimRecord[]): { comp: Comp; cut: Array<{ path: string; text: string; why: string }> } {
+/** The résumé's bullet lines, as written ("Ran the line on dinner service for 120 covers a night."). */
+export function resumeBullets(careerText: string): Array<{ text: string; role: string }> {
+  const out: Array<{ text: string; role: string }> = [];
+  let role = "";
+  for (const raw of careerText.split("\n")) {
+    const line = raw.trim();
+    if (/^[-*•]\s+/.test(line)) {
+      const t = line.replace(/^[-*•]\s+/, "").replace(/\*\*/g, "").trim();
+      if (t.split(/\s+/).length >= 4) out.push({ text: /[.!?]$/.test(t) ? t : `${t}.`, role });
+    } else if (line) role = line.replace(/^#+\s*/, "");
+  }
+  if (out.length) return out;
+  // No bullets: the résumé's own sentences that say what was done (a dated title line alone says nothing).
+  for (const sp of sentenceSpans(careerText.replace(/\s+/g, " ").trim())) {
+    const t = careerText.replace(/\s+/g, " ").trim().slice(sp.start, sp.end).trim();
+    if (t.split(/\s+/).length >= 4 && !RANGE.test(t)) out.push({ text: /[.!?]$/.test(t) ? t : `${t}.`, role: "" });
+  }
+  return out;
+}
+
+/** A last-resort line for a field whose every sentence had to go: the résumé bullet closest to what the field
+ *  was about, word for word (true by construction, specific, never a stock line). Trimmed at a clause. */
+export function factLine(comp: Comp, path: string, was: string, careerText: string): string | null {
+  const bullets = resumeBullets(careerText);
+  if (!bullets.length) return null;
+  const used = JSON.stringify(comp).toLowerCase();
+  const season = /^season_stats\.(\d+)\.line$/.exec(path);
+  const team = season ? norm(comp.season_stats[Number(season[1])]?.team ?? "") : "";
+  // A whole bullet, or a bullet's first clause before a semicolon; never one cut mid-list (live 12/16: a
+  // screenshot line that ended "...from the NFL, soccer." read broken).
+  const whole = (t: string) => (t.length <= 170 ? t : (() => { const i = t.indexOf(";"); return i > 40 && i <= 170 ? `${t.slice(0, i).trim()}.` : null; })());
+  const scored = bullets
+    .filter((b) => !used.includes(b.text.toLowerCase().slice(0, 40)) && whole(b.text))
+    .map((b) => ({ b, score: overlap(was, b.text) + (team && norm(b.role).includes(team.split(" ")[0] ?? "") ? 1 : 0) }))
+    .sort((x, y) => y.score - x.score);
+  const pick = scored[0]?.b.text;
+  return pick ? whole(pick) : null;
+}
+
+const titleCase = (t: string) => t.split(/\s+/).map((w) => (w.length > 3 || /^\d/.test(w) ? w[0].toUpperCase() + w.slice(1) : w.toLowerCase())).join(" ");
+
+/** Cut the sentences that still carry a flagged fact, without ever padding. A field with other sentences just
+ *  loses the one (paragraph breaks stay); a strengths or weaknesses entry is dropped while another is left;
+ *  a field left with nothing gets the résumé's own closest bullet (a badge whose label had to go too gets a
+ *  label made from that bullet). No stock lines. Returns what was cut, for the log. */
+export function backstopClaims(comp: Comp, records: ClaimRecord[], careerText = ""): { comp: Comp; cut: Array<{ path: string; text: string; why: string }> } {
   const out = structuredClone(comp);
   const cut = survivors(out, records);
   const drop: Record<"strengths" | "weaknesses", Set<number>> = { strengths: new Set(), weaknesses: new Set() };
+  const emptied: Array<{ path: string; was: string }> = [];
   for (const c of cut) {
     const field = getAt(out, c.path) as string;
     const spans = sentenceSpans(field);
-    if (spans.length > 1) {
+    const sp = spans.find((x) => field.slice(x.start, x.end) === c.text);
+    if (spans.length > 1 && sp) {
       // Take the sentence out where it sits, so the paragraph breaks around it stay.
-      const sp = spans.find((x) => field.slice(x.start, x.end) === c.text)!;
       const rest = (field.slice(0, sp.start) + field.slice(sp.end)).replace(/[ \t]{2,}/g, " ").replace(/[ \t]+\n/g, "\n").replace(/\n[ \t]+/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
       setAt(out, c.path, rest);
       continue;
@@ -225,21 +302,27 @@ export function backstopClaims(comp: Comp, records: ClaimRecord[]): { comp: Comp
       drop[arr[1] as "strengths" | "weaknesses"].add(Number(arr[2]));
       continue;
     }
-    let fb = FALLBACK[c.path];
-    if (c.path === "screenshot_line") {
-      const first = sentenceSpans(out.card_summary).map((sp) => out.card_summary.slice(sp.start, sp.end)).find((t) => t !== c.text && !cut.some((x) => x.text === t));
-      if (first) fb = first;
+    emptied.push({ path: c.path, was: field });
+  }
+  for (const e of emptied) {
+    if (e.path === "archetype_title") continue; // a title stays; the checker never lists one
+    const badge = /^badges\.(\d+)\.(label|earned_by)$/.exec(e.path);
+    if (badge && badge[2] === "label") {
+      const eb = out.badges[Number(badge[1])].earned_by;
+      const words = (eb.match(/[A-Za-z0-9'’-]+/g) ?? []).slice(0, 4).join(" ");
+      if (words) out.badges[Number(badge[1])].label = titleCase(words);
+      continue;
     }
-    if (c.path.startsWith("badges.")) fb = /label$/.test(c.path) ? "Tape Study" : "Shows up on the film.";
-    if (c.path.startsWith("season_stats.")) fb = "On the tape.";
-    if (c.path === "card_summary") fb = out.screenshot_line && !cut.some((x) => x.text === out.screenshot_line) ? out.screenshot_line : "The scout has the film.";
-    if (c.path === "full_report" || c.path === "why_this_player") fb = "The tape speaks for itself.";
-    if (fb !== undefined && fb !== "") setAt(out, c.path, fb);
+    const line = factLine(out, e.path, e.was, careerText);
+    if (line) setAt(out, e.path, line);
+    if (badge && line && emptied.some((x) => x.path === `badges.${badge[1]}.label`)) {
+      out.badges[Number(badge[1])].label = titleCase((line.match(/[A-Za-z0-9'’-]+/g) ?? []).slice(0, 4).join(" "));
+    }
   }
   for (const k of ["strengths", "weaknesses"] as const) {
     if (!drop[k].size) continue;
     const kept = out[k].filter((_, i) => !drop[k].has(i));
-    out[k] = kept.length ? kept : [k === "strengths" ? "Reads the room." : "Hard to find on tape."];
+    out[k] = kept.length ? kept : out[k].slice(0, 1).map((t, i) => factLine(out, `${k}.${i}`, t, careerText) ?? t);
   }
   return { comp: out, cut };
 }
@@ -300,7 +383,7 @@ export async function runClaimCheck(
   careerText: string,
   answers: Partial<QuizAnswers>,
   call: ClaimCall,
-  opts: { chunks?: number; samples?: number; only?: (s: ClaimSentence) => boolean; minVotes?: number } = {},
+  opts: { chunks?: number; samples?: number; only?: (s: ClaimSentence) => boolean; minVotes?: number; system?: string; message?: typeof claimMessage } = {},
 ): Promise<{ claims: ClaimRecord[] | null; calls: number; failed: number }> {
   const sents = claimSentences(comp);
   const look = opts.only ? sents.filter(opts.only) : sents;
@@ -308,7 +391,7 @@ export async function runClaimCheck(
   const runs = chunkSentences(look, opts.chunks ?? 2).flatMap((c) => Array.from({ length: opts.samples ?? 2 }, () => c));
   const results = await Promise.all(runs.map(async (chunk) => {
     try {
-      return parseClaims(await call(CLAIM_SYSTEM, claimMessage(comp, careerText, answers, chunk)), sents);
+      return parseClaims(await call(opts.system ?? CLAIM_SYSTEM, (opts.message ?? claimMessage)(comp, careerText, answers, chunk)), sents);
     } catch {
       return null;
     }
@@ -343,56 +426,275 @@ export function overlap(a: string, b: string): number {
   return n / (A.size + B.size - n);
 }
 
+// ---- The field rewrite (round 3) ---------------------------------------------------
+
+/** One field (or one full_report paragraph, or one badge's label and earned_by together) to write again whole. */
+export type RewriteUnit = { id: string; path: string; para?: number; text: string; label?: string; earned_by?: string; problems: string[] };
+
+const JOBS: Array<[RegExp, string]> = [
+  [/^screenshot_line$/, "one sentence, the line people screenshot: a specific, funny read of this career"],
+  [/^card_summary$/, "one or two short sentences that sum up this career on the card"],
+  [/^ovr_rationale$/, "one or two sentences on why the rating sits where it does, from the record"],
+  [/^front_office_fit$/, "one sentence: the kind of organization that should sign this person, and why"],
+  [/^why_this_player$/, "one or two sentences tying the player's career to this person's; name the player"],
+  [/^full_report$/, "one paragraph of the scouting report; keep the paragraph's point and roughly its length"],
+  [/^badges\.\d+$/, "a badge: a short Title Case label (2 to 6 words) and one earned_by sentence that shows how the résumé earned it"],
+  [/^strengths\.\d+$/, "one short strength line"],
+  [/^weaknesses\.\d+$/, "one short weakness line, roast welcome"],
+  [/^season_stats\.\d+\.line$/, "a short stat line for this one job, from that job's résumé lines (the year and team print beside it)"],
+  [/^contract\.descriptor$/, "a short deal description that fits the report's STATUS"],
+  [/^draft\.note$/, "a short note on the draft slot"],
+];
+const jobOf = (path: string) => JOBS.find(([re]) => re.test(path))?.[1] ?? "the same kind of line";
+
+/** The units to rewrite: every field that still holds a flagged sentence or a filler line. A full_report
+ *  problem rewrites only its paragraph; a badge goes as label plus earned_by. */
+export function rewriteUnits(comp: Comp, bad: Array<{ path: string; text: string; why: string }>): RewriteUnit[] {
+  const units: RewriteUnit[] = [];
+  for (const b of bad) {
+    const badge = /^badges\.(\d+)\.(label|earned_by)$/.exec(b.path);
+    if (b.path === "archetype_title") continue;
+    let key: { path: string; para?: number };
+    if (badge) key = { path: `badges.${badge[1]}` };
+    else if (b.path === "full_report") {
+      const paras = comp.full_report.split(/\n\s*\n/);
+      const i = paras.findIndex((p) => p.includes(b.text.trim()));
+      key = { path: "full_report", para: i < 0 ? 0 : i };
+    } else key = { path: b.path };
+    let u = units.find((x) => x.path === key.path && x.para === key.para);
+    if (!u) {
+      const id = String(units.length + 1);
+      if (badge) {
+        const bd = comp.badges[Number(badge[1])];
+        u = { id, path: key.path, text: `${bd.label}: ${bd.earned_by}`, label: bd.label, earned_by: bd.earned_by, problems: [] };
+      } else if (key.path === "full_report") {
+        u = { id, path: key.path, para: key.para, text: comp.full_report.split(/\n\s*\n/)[key.para!] ?? "", problems: [] };
+      } else u = { id, path: key.path, text: String(getAt(comp, key.path) ?? ""), problems: [] };
+      units.push(u);
+    }
+    u.problems.push(b.text ? `"${b.text}": ${b.why}` : b.why);
+  }
+  return units;
+}
+
+export const REWRITE_SYSTEM = `You are the rewrite desk for Career Player Comp, a comedy product that compares a person's career to one NBA or WNBA player in a scouting report. Some fields of a finished report still state something the résumé and quiz answers do not support, or say nothing at all. Each unit below is one whole field (or one paragraph of the full report, or one badge). Write each unit again from scratch so it reads complete and lands on its own.
+
+Rules:
+- Use only facts in the RESUME, the DATED LINES and the QUIZ ANSWERS. Every number, year, length of time, count, title, employer, place, team size, award and "first/only/every/never" must be in them, attached to the same thing they attach it to. When you give a length of time, take it from the DATED LINES. No order words ("then", "after", "before", "went on to") unless the dates give that order.
+- A quiz answer is the person's own words: never turn it around (if they answered "Try to coach them up", they coach them up; if they answered "They think I have a plan, I'm improvising", other people see the plan and they say they improvise).
+- Drop the unsupported thing entirely; do not restate it in other words.
+- Keep the report's voice: second person ("you"), dry, specific, a scout's read. A read of their character can stay as the scout's read ("reads like", "the tape suggests"). The funny part ends the sentence.
+- Never write a generic line that could sit in anyone's report ("The tape speaks for itself", "Shows up on the film", "The scout liked the film"). Every unit names something specific from this résumé.
+- Keep the unit's job (given) and roughly its length. A badge returns {"label": "...", "earned_by": "..."}; every other unit returns a string.
+- No "it's not X, it's Y" shapes, no advice, no count of employers.
+
+Return JSON only: {"<id>": "<text>" or {"label": "...", "earned_by": "..."}, ...} with one entry for every id.`;
+
+export function rewriteMessage(comp: Comp, units: RewriteUnit[], careerText: string, answers: Partial<QuizAnswers>): string {
+  const ans = Object.entries(answers)
+    .filter(([, v]) => typeof v === "string" && v.trim())
+    .map(([k, v]) => `${QUESTIONS[Number(k.slice(1)) - 1]?.prompt ?? ANSWER_NAMES[k] ?? k} -> "${(v as string).trim()}"`);
+  return JSON.stringify({
+    player: comp.player_name,
+    status: (comp as Comp & { status?: string }).status,
+    resume: careerText,
+    dated_lines: datedLines(careerText),
+    quiz_answers: ans,
+    units: units.map((u) => ({
+      id: u.id, field: u.para !== undefined ? `full_report paragraph ${u.para + 1}` : u.path, job: jobOf(u.path),
+      ...(u.label !== undefined ? { label: u.label, earned_by: u.earned_by } : { text: u.text }),
+      ...(/^season_stats\.(\d+)/.test(u.path) ? { season: comp.season_stats[Number(/^season_stats\.(\d+)/.exec(u.path)![1])] && `${comp.season_stats[Number(/^season_stats\.(\d+)/.exec(u.path)![1])].year} ${comp.season_stats[Number(/^season_stats\.(\d+)/.exec(u.path)![1])].team}` } : {}),
+      problems: u.problems,
+    })),
+  });
+}
+
+/** Put the rewrites in a copy of the comp. A unit is refused (left as it was, for the backstop) when its
+ *  rewrite is missing or empty, names a fact in neither the résumé nor the report, or is a filler line. */
+export function applyRewrites(comp: Comp, units: RewriteUnit[], reply: string, careerText: string): { comp: Comp; applied: string[]; rejected: Record<string, string>; rewrites: Record<string, string> } {
+  const out = structuredClone(comp);
+  const rejected: Record<string, string> = {};
+  const rewrites: Record<string, string> = {};
+  const applied: string[] = [];
+  let got: Record<string, unknown> = {};
+  try {
+    got = JSON.parse(reply.slice(reply.indexOf("{"), reply.lastIndexOf("}") + 1));
+  } catch {
+    for (const u of units) rejected[u.id] = "unreadable reply";
+    return { comp: out, applied, rejected, rewrites };
+  }
+  for (const u of units) {
+    const v = got[u.id];
+    const badge = /^badges\.(\d+)$/.exec(u.path);
+    const parts: Array<{ path: string; text: string; label: boolean }> = [];
+    if (badge) {
+      const o = (v ?? {}) as { label?: unknown; earned_by?: unknown };
+      if (typeof o.label !== "string" || typeof o.earned_by !== "string" || !o.label.trim() || !o.earned_by.trim()) { rejected[u.id] = "missing"; continue; }
+      parts.push({ path: `badges.${badge[1]}.label`, text: o.label.trim(), label: true }, { path: `badges.${badge[1]}.earned_by`, text: o.earned_by.trim(), label: false });
+    } else {
+      if (typeof v !== "string" || !v.trim()) { rejected[u.id] = "missing"; continue; }
+      parts.push({ path: u.path, text: v.trim().replace(/\s*\n+\s*/g, " "), label: false });
+    }
+    const invented = parts.flatMap((p) => inventedFacts(p.text, careerText, comp, p.label));
+    if (invented.length) { rejected[u.id] = `invented: ${invented.join(", ")} in "${parts.map((p) => p.text).join(" | ").slice(0, 300)}"`; continue; }
+    const trial = structuredClone(out);
+    for (const p of parts) {
+      if (u.para !== undefined) {
+        const paras = trial.full_report.split(/\n\s*\n/);
+        paras[u.para] = p.text;
+        trial.full_report = paras.join("\n\n");
+      } else setAt(trial, p.path, p.text);
+    }
+    const filler = fillerHits(trial).filter((f) => parts.some((p) => p.path === f.path || (u.para !== undefined && f.path === "full_report" && p.text.includes(f.text))));
+    if (filler.length) { rejected[u.id] = `filler: ${filler[0].text}`; continue; }
+    Object.assign(out, trial);
+    applied.push(u.id);
+    rewrites[u.id] = parts.map((p) => p.text).join(" | ");
+  }
+  return { comp: out, applied, rejected, rewrites };
+}
+
 export type ClaimStage = {
   comp: Comp;
-  claims: ClaimRecord[];      // what the first check (plus the code floor) found in the draft
+  claims: ClaimRecord[];      // what the first check (plus the code floors) found in the draft
   verify: ClaimRecord[];      // hard facts the re-check found in the repair's new sentences
+  rewrite: { units: RewriteUnit[]; applied: string[]; rejected: Record<string, string>; rewrites: Record<string, string>; verify: ClaimRecord[] };
   cut: Array<{ path: string; text: string; why: string }>;
+  filler: Array<{ path: string; text: string; why: string }>; // what the filler check still finds at the end (should be none)
   checkOk: boolean;
   calls: number;
-  ms: { check: number; repair: number; verify: number };
+  ms: { check: number; repair: number; verify: number; rewrite: number };
 };
 
-/** The whole claim stage, network injected: check the draft (chunked, sampled, unioned), add the code
- *  floor, hand the unsupported facts to `repair` (which also does the voice fixes and decides whether a
- *  call is needed), re-check only the sentences the repair wrote, then cut any sentence that still carries
- *  a flagged fact. Every step fails open. */
+const key = (path: string, text: string) => `${path}\u0000${norm(text)}`;
+
+/** Every code floor, run over some of the comp's sentences. */
+function floors(comp: Comp, careerText: string, answers: Partial<QuizAnswers>, only?: Set<string>): ClaimRecord[] {
+  const sents = claimSentences(comp).filter((x) => !only || only.has(key(x.path, x.text)));
+  const inScope = (r: ClaimRecord) => !only || only.has(key(r.path, r.sentence));
+  return [
+    ...timesClaims(comp, careerText).filter(inScope),
+    ...orderClaims(comp, careerText).filter(inScope),
+    ...durationClaims(comp, careerText, sents),
+    ...answerClaims(comp, answers, sents),
+  ];
+}
+
+function addUnique(into: ClaimRecord[], more: ClaimRecord[]) {
+  for (const f of more) if (!into.some((c) => !c.ok && c.path === f.path && c.sentence === f.sentence && norm(c.span ?? c.claim) === norm(f.span ?? f.claim))) into.push(f);
+}
+
+/** Re-read sentences a model just wrote: the fact desk (3 reads) and the answers desk (1 read), at once. */
+async function recheck(comp: Comp, careerText: string, answers: Partial<QuizAnswers>, call: ClaimCall, fresh: Set<string>, samples: number, answerDesk = false) {
+  if (!fresh.size) return { claims: [] as ClaimRecord[], calls: 0 };
+  const only = (x: ClaimSentence) => fresh.has(key(x.path, x.text));
+  const [a, b] = await Promise.all([
+    runClaimCheck(comp, careerText, answers, call, { chunks: 1, samples, minVotes: 1, only }),
+    answerDesk
+      ? runClaimCheck(comp, careerText, answers, call, { chunks: 1, samples: 1, minVotes: 1, only, system: ANSWER_SYSTEM, message: answerMessage })
+      : Promise.resolve({ claims: [] as ClaimRecord[], calls: 0, failed: 0 }),
+  ]);
+  // The answers desk is narrow: one read of it counts as much as two of the fact desk.
+  const fromAnswers = (b.claims ?? []).map((r) => ({ ...r, votes: Math.max(r.votes ?? 1, 2) }));
+  return { claims: [...(a.claims ?? []), ...fromAnswers], calls: a.calls + b.calls };
+}
+
+/** The whole claim stage, network injected:
+ *  1. check the draft: the fact desk (sentences in 3 runs x 3 reads) and the answers desk (2 reads), all at
+ *     once, unioned, plus the code floors (counts, order, durations, quiz answers);
+ *  2. hand the flagged facts to `repair` (which also does the voice fixes and decides whether a call is needed);
+ *  3. re-check only the sentences the repair wrote;
+ *  4. any field that still holds a flagged fact, or a filler line, is written again whole in ONE rewrite call
+ *     (`rewrite`), and those new sentences are re-checked once;
+ *  5. whatever still carries a flagged fact is cut without padding (see backstopClaims).
+ *  Every step fails open. */
 export async function runClaimStage(
   draft: Comp,
   careerText: string,
   answers: Partial<QuizAnswers>,
   call: ClaimCall,
   repair: (comp: Comp, items: RepairItem[]) => Promise<Comp>,
-  opts: { chunks?: number; samples?: number; verifySamples?: number; verifyVotes?: number } = {},
+  opts: { chunks?: number; samples?: number; verifySamples?: number; verifyVotes?: number; rewrite?: ClaimCall; answerDesk?: boolean } = {},
 ): Promise<ClaimStage> {
   const t0 = Date.now();
-  const first = await runClaimCheck(draft, careerText, answers, call, { chunks: opts.chunks ?? 3, samples: opts.samples ?? 3 });
+  // The answers desk (ANSWER_SYSTEM) is off by default: in replay it flagged faithful restatements of the answers
+  // as often as reversals, which doubled the repair. The code floor (answerClaims) carries the reversals.
+  const [first, ans] = await Promise.all([
+    runClaimCheck(draft, careerText, answers, call, { chunks: opts.chunks ?? 3, samples: opts.samples ?? 3 }),
+    opts.answerDesk
+      ? runClaimCheck(draft, careerText, answers, call, { chunks: 1, samples: 2, system: ANSWER_SYSTEM, message: answerMessage })
+      : Promise.resolve({ claims: [] as ClaimRecord[], calls: 0, failed: 0 }),
+  ]);
   const claims = [...(first.claims ?? [])];
-  for (const f of [...timesClaims(draft, careerText), ...orderClaims(draft, careerText)]) {
-    if (!claims.some((c) => c.path === f.path && c.sentence === f.sentence && !c.ok)) claims.push(f);
+  addUnique(claims, ans.claims ?? []);
+  for (const f of floors(draft, careerText, answers)) {
+    // A floor's note (the résumé's real span, the answer) is worth more to the repair than the model's.
+    const same = claims.find((c) => c.path === f.path && c.sentence === f.sentence && !c.ok);
+    if (same) same.why = `${same.why ? `${same.why}; ` : ""}${f.why}`;
+    else claims.push(f);
   }
   const t1 = Date.now();
-  const repaired = await repair(draft, claimRepairItems(claims));
+  const repaired = await repair(draft, claimRepairItems(claims, draft, fillerHits(draft)));
   const t2 = Date.now();
   const fresh = changedSentences(draft, repaired);
-  const second = fresh.size
-    ? await runClaimCheck(repaired, careerText, answers, call, {
-      chunks: 1, samples: opts.verifySamples ?? 3, minVotes: 1, only: (x) => fresh.has(`${x.path}\u0000${norm(x.text)}`),
-    })
-    : { claims: [] as ClaimRecord[], calls: 0, failed: 0 };
+  const second = await recheck(repaired, careerText, answers, call, fresh, opts.verifySamples ?? 3, opts.answerDesk);
   // A rewrite of a sentence that had a hard fact flagged is cut on one vote (the repair often rephrases the same
   // slip); any other rewrite needs most calls to agree, so one call's noise can't cut it.
+  // A rewrite is cut on one re-check vote only when that vote flags the same fact again (its words overlap a span
+  // flagged in the draft); anything else needs most reads to agree. Round 3: the old rule (any overlap with the
+  // flagged sentence) cut whole-field rewrites that were right ("Dishwasher to owner in eleven years").
   const bad = claims.filter((c) => !c.ok);
-  const verify = (second.claims ?? []).filter((r) =>
-    (r.votes ?? 0) >= (opts.verifyVotes ?? 2) || bad.some((c) => c.path === r.path && overlap(c.sentence, r.sentence) >= 0.35));
-  // The order floor runs on the rewrites too (no call, so it runs even when the re-check failed).
-  for (const f of orderClaims(repaired, careerText)) if (fresh.has(`${f.path}\u0000${norm(f.sentence)}`)) verify.push(f);
-  // The backstop cuts a sentence that still carries a flagged span (or, with no span, was left as it was), and a
-  // rewritten sentence most re-check calls flagged.
-  const b = backstopClaims(repaired, [...claims, ...verify]);
+  const verifiedSpans = new Set<string>();
+  durationClaims(repaired, careerText, claimSentences(repaired), undefined, verifiedSpans);
+  const overruled = (r: ClaimRecord) => [...verifiedSpans].some((k) => {
+    const [p, raw] = k.split("\u0000");
+    return p === r.path && !!r.span && (norm(r.span).includes(raw) || raw.includes(norm(r.span)));
+  });
+  const verify = second.claims.filter((r) => !overruled(r) && ((r.votes ?? 0) >= (opts.verifyVotes ?? 2)
+    || bad.some((c) => c.path === r.path && overlap(c.span ?? c.claim, r.span ?? r.claim) >= 0.5)));
+  addUnique(verify, floors(repaired, careerText, answers, fresh));
+  const t3 = Date.now();
+
+  // 4. One rewrite pass for every field still carrying a flagged fact or a filler line.
+  let comp = repaired;
+  const rw: ClaimStage["rewrite"] = { units: [], applied: [], rejected: {}, rewrites: {}, verify: [] };
+  let calls = first.calls + ans.calls + second.calls;
+  // Only a field the cut would leave empty goes to the rewrite desk (a sentence out of a longer field just goes).
+  const surv = survivors(repaired, [...claims, ...verify]);
+  const empties = surv.filter((sv) => {
+    if (/^(strengths|weaknesses)\.\d+$/.test(sv.path)) return false;
+    const field = getAt(repaired, sv.path);
+    if (typeof field !== "string") return false;
+    const all = sentenceSpans(field).map((sp) => field.slice(sp.start, sp.end));
+    return all.every((t) => surv.some((o) => o.path === sv.path && o.text === t));
+  });
+  const left = [...empties, ...fillerHits(repaired)];
+  if (left.length && opts.rewrite) {
+    rw.units = rewriteUnits(repaired, left);
+    try {
+      const r = applyRewrites(repaired, rw.units, await opts.rewrite(REWRITE_SYSTEM, rewriteMessage(repaired, rw.units, careerText, answers)), careerText);
+      Object.assign(rw, { applied: r.applied, rejected: r.rejected, rewrites: r.rewrites });
+      comp = r.comp;
+    } catch (err) {
+      for (const u of rw.units) rw.rejected[u.id] = `call failed: ${err instanceof Error ? err.message : String(err)}`;
+    }
+    calls += 1;
+    const fresh2 = changedSentences(repaired, comp);
+    const third = await recheck(comp, careerText, answers, call, fresh2, opts.verifySamples ?? 3, opts.answerDesk);
+    calls += third.calls;
+    // Two reads must agree, or one read must flag the same fact again (its words overlap a flagged span).
+    const flagged = [...claims, ...verify].filter((c) => !c.ok);
+    const ok2 = new Set<string>();
+    durationClaims(comp, careerText, claimSentences(comp), undefined, ok2);
+    rw.verify = third.claims.filter((r) => ![...ok2].some((k) => { const [p, raw] = k.split("\u0000"); return p === r.path && !!r.span && (norm(r.span).includes(raw) || raw.includes(norm(r.span))); })
+      && ((r.votes ?? 0) >= 2 || flagged.some((c) => overlap(c.span ?? c.claim, r.span ?? r.claim) >= 0.5)));
+    addUnique(rw.verify, floors(comp, careerText, answers, fresh2));
+  }
+  const t4 = Date.now();
+  const b = backstopClaims(comp, [...claims, ...verify, ...rw.verify], careerText);
   return {
-    comp: b.comp, claims, verify, cut: b.cut, checkOk: first.claims !== null, calls: first.calls + second.calls,
-    ms: { check: t1 - t0, repair: t2 - t1, verify: Date.now() - t2 },
+    comp: b.comp, claims, verify, rewrite: rw, cut: b.cut, filler: fillerHits(b.comp), checkOk: first.claims !== null, calls,
+    ms: { check: t1 - t0, repair: t2 - t1, verify: t3 - t2, rewrite: t4 - t3 },
   };
 }
 
@@ -441,8 +743,13 @@ export function orderClaims(comp: Comp, careerText: string): ClaimRecord[] {
         if (m) { hits.push({ at: m.index, e, name: n }); break; }
       }
     }
-    if (hits.length < 2) continue;
     hits.sort((a, b) => a.at - b.at);
+    // Only the sequence counts: from the employer just before the first "then" to the end. A plain list followed
+    // by "then a year building" is not an order claim.
+    const seqAt = t.search(SEQUENCE);
+    const before = hits.filter((h) => h.at < seqAt);
+    hits.splice(0, Math.max(0, before.length - 1));
+    if (hits.length < 2) continue;
     // Each named employer must have a start no earlier than the one picked for the name before it.
     let cur = -Infinity;
     let bad: string | null = null;

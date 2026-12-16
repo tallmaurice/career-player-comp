@@ -15,6 +15,7 @@ for (const k of ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "KV_REST_
 
 const cc = await import(rootUrl("lib/engine/claim-check.ts"));
 const vc = await import(rootUrl("lib/engine/voice-checks.ts"));
+const fl = await import(rootUrl("lib/engine/claim-floors.ts"));
 const { POST } = await import(rootUrl("app/api/generate-comp/route.ts"));
 const { FEW_SHOT_EXAMPLES } = await import(rootUrl("lib/engine/system-prompt.ts"));
 
@@ -125,7 +126,7 @@ test("backstop: a sentence whose unsupported words survived the repair is cut; a
   assert.equal(same.comp.card_summary, fixed.card_summary);
 });
 
-test("backstop: a lone unsupported sentence gets its field's neutral line; a strengths or weaknesses entry is dropped", () => {
+test("backstop: a lone unsupported sentence gets the résumé's own closest line, never a stock line; a strengths or weaknesses entry is dropped", () => {
   const c = blank();
   c.screenshot_line = SIX;
   c.card_summary = "Quiet first. Quiet second.";
@@ -135,8 +136,9 @@ test("backstop: a lone unsupported sentence gets its field's neutral line; a str
     { s: 1, path: "screenshot_line", sentence: SIX, claim: "six", kind: "count", ok: false, span: "six times" },
     { s: 2, path: "weaknesses.0", sentence: SIX, claim: "six", kind: "count", ok: false, span: "six times" },
   ];
-  const { comp } = cc.backstopClaims(c, recs);
-  assert.equal(comp.screenshot_line, "Quiet first.");
+  const { comp } = cc.backstopClaims(c, recs, RESUME);
+  assert.equal(comp.screenshot_line, "Built a 12-person desk at Complex.");
+  assert.deepEqual(fl.fillerHits(comp), []);
   assert.equal(comp.weaknesses.length, before - 1);
   assert.ok(!JSON.stringify(comp).includes("six times"));
 });
@@ -173,12 +175,14 @@ test("route: an unsupported hard fact rides the one repair call, the rewrite is 
   const body = await res.json();
   assert.equal(res.status, 200);
   const kinds = fake().calls.map((x: Comp) => `${x.kind}${x.claim ? ":claim" : ""}`);
-  // 3 runs of sentences x 3 reads, then the repair, then 3 reads of the one rewritten sentence.
+  // Fact desk (3 runs x 3 reads) then the repair, then 3 reads of the one rewritten sentence.
   assert.deepEqual(kinds, ["stream", ...Array(9).fill("create:claim"), "create", ...Array(3).fill("create:claim")]);
   assert.match(JSON.parse(fake().calls[10].params.messages[0].content).passages[0].notes[0], /six times/);
   assert.match(fake().calls[11].params.messages[0].content, /You have started a few desks from scratch\./);
   assert.ok(!fake().calls[11].params.messages[0].content.includes("Quiet w"), "the re-check sees only the rewritten sentence");
-  assert.equal(body.comp.card_summary, "You have started a few desks from scratch. Quiet.");
+  // A short field goes to the repair whole, so it comes back whole.
+  assert.equal(JSON.parse(fake().calls[10].params.messages[0].content).passages[0].text, `${SIX} Quiet.`);
+  assert.equal(body.comp.card_summary, "You have started a few desks from scratch.");
 });
 
 test("route: nothing flagged and no voice problem means no repair call and no re-check", async () => {
@@ -187,7 +191,7 @@ test("route: nothing flagged and no voice problem means no repair call and no re
   assert.deepEqual(kinds, ["stream", ...Array(9).fill("create:claim")]);
 });
 
-test("route: the repair keeps the claim, so the backstop cuts the sentence", async () => {
+test("route: the repair keeps the claim in a one-sentence field, so the backstop puts the résumé's own line there, never filler", async () => {
   const c = blank();
   c.card_summary = `Quiet start. ${SIX}`;
   fake().comp = JSON.stringify(c);
@@ -195,7 +199,8 @@ test("route: the repair keeps the claim, so the backstop cuts the sentence", asy
   fake().claims = JSON.stringify({ claims: [{ s: sents.find((x: Comp) => x.text === SIX).s, claim: "six teams", kind: "count", ok: false, span: "six times" }] });
   fake().repair = JSON.stringify({ "1": "You built it six times, again." });
   const body = await (await post(RESUME)).json();
-  assert.equal(body.comp.card_summary, "Quiet start.");
+  assert.equal(body.comp.card_summary, "Built a 12-person desk at Complex.");
+  assert.deepEqual(fl.fillerHits(body.comp), []);
 });
 
 test("route: if the claim check fails, the report still ships, and the code floor still catches '<number> times'", async () => {
@@ -331,7 +336,8 @@ test("runClaimStage: a rewrite that restates the flagged fact is cut on one re-c
   const REWRITE = "You held one of the senior editorial seats at ESPN.";
   const VOICE = "A plain rationale line.";
   let recheck = 0;
-  const call = async (_sys: string, user: string) => {
+  const call = async (sys: string, user: string) => {
+    if (sys.startsWith("You are the answers desk")) return '{"facts":[]}';
     if (user.includes(TOP)) return JSON.stringify({ facts: [{ s: sTop, span: "one of the top editorial seats", ok: false, kind: "title" }] });
     if (user.includes(REWRITE) || user.includes(VOICE)) {
       recheck++;
@@ -364,4 +370,197 @@ test("runClaimStage fails open: every claim call throws, the repair still runs o
   assert.ok(repaired);
   assert.deepEqual(st.cut, []);
   assert.deepEqual(st.comp, c);
+});
+
+// ---- Round 3: spans from the dates, quiz answers turned around, no filler ----
+const COOK = `Owner and Chef, Casa Ruiz, Tucson AZ, 2019 to present
+- Opened a 40-seat restaurant after saving for three years; still in business five years on.
+- Run a kitchen staff of 9 and a front-of-house team of 7.
+
+Sous Chef, The Copper Table, Tucson AZ, 2015 to 2019
+- Ran the line on dinner service for 120 covers a night.
+
+Line Cook, Harbor Grill, San Diego CA, 2011 to 2015
+- Worked the grill and saute stations at a seafood restaurant.
+
+Dishwasher, then Prep Cook, Luigi's Pizzeria, San Diego CA, 2008 to 2011
+
+Education
+Culinary certificate, San Diego City College, 2011`;
+const MAURICE = `### Head of Editorial | PressBox | Remote | August 2026 - Present
+### Editor-in-Chief | Complex | New York, NY | October 2020 - March 2022
+- Directed editorial strategy across six channels.
+### Lead Blogger / Launch Editor, Barstool Philadelphia | Barstool Sports | Philadelphia, PA | February 2011 - May 2014
+- Launched Barstool's Philadelphia site in February 2011 and ran it solo.`;
+const DEC = new Date("2026-12-16T12:00:00Z");
+const spansOf = (c: Comp, resume: string) => cc.claimSentences(c).length && (fl.durationClaims(c, resume, cc.claimSentences(c), DEC) as Comp[]);
+
+test("durationClaims: 'dishwasher to owner in eighteen years' is checked against the two roles' start dates (2008 to 2019 is 11)", () => {
+  const c = blank();
+  c.card_summary = "Dishwasher to owner in eighteen years, one restaurant standing.";
+  c.badges[0].earned_by = "Nearly two decades from dishwasher to owner, all of it on the line.";
+  c.ovr_rationale = "Eighteen years of climbing from dishwasher to owner of a restaurant.";
+  const got = spansOf(c, COOK);
+  assert.deepEqual(got.map((r: Comp) => [r.path, r.span]), [
+    ["ovr_rationale", "Eighteen years"],
+    ["card_summary", "eighteen years"],
+    ["badges.0.earned_by", "Nearly two decades"],
+  ].sort((a, b) => got.findIndex((r: Comp) => r.path === a[0]) - got.findIndex((r: Comp) => r.path === b[0])));
+  assert.match(got.find((r: Comp) => r.path === "card_summary").why, /2008.*2019.*11 years/);
+  // The right span, rounded down, or the whole career with no roles named, all pass.
+  const ok = blank();
+  ok.card_summary = "Dishwasher to owner in eleven years, one restaurant standing.";
+  ok.badges[0].earned_by = "A decade from dishwasher to owner.";
+  ok.ovr_rationale = "Eighteen years in kitchens, and you still taste everything.";
+  assert.deepEqual(spansOf(ok, COOK), []);
+});
+
+test("durationClaims: a length about the person longer than the whole career is flagged; the player's own is not", () => {
+  const c = blank();
+  c.card_summary = "Nearly two decades of launches, and you still answer your own email.";
+  c.full_report = "Isiah Thomas played nearly two decades of basketball, give or take, and you watched.\n\nQuiet.";
+  const got = spansOf(c, MAURICE);
+  assert.deepEqual(got.map((r: Comp) => [r.path, r.span]), [["card_summary", "Nearly two decades"]]);
+  assert.match(got[0].why, /whole career is 15 years 10 months/);
+  const ok = blank();
+  ok.card_summary = "Fifteen years of launches, and you still answer your own email.";
+  assert.deepEqual(spansOf(ok, MAURICE), []);
+});
+
+test("answerClaims: 'Try to coach them up' turned into 'replaced rather than coached' (badge label too) is a contradicted behavior", () => {
+  const c = blank();
+  c.badges[1].label = "Rebuilds Teams Instead Of Coaching Them";
+  c.badges[1].earned_by = "Restructured the desk, and the weak spots were replaced rather than coached up.";
+  c.strengths[0] = "You coach people up before you give up on them.";
+  const got = fl.answerClaims(c, { q5: "Try to coach them up" }, cc.claimSentences(c));
+  assert.deepEqual(got.map((r: Comp) => [r.path, r.kind]), [["badges.1.label", "contradicted"], ["badges.1.earned_by", "contradicted"]]);
+  assert.match(got[0].why, /conflict.*Try to coach them up/);
+  // A different answer, no flag.
+  assert.deepEqual(fl.answerClaims(c, { q5: "Say it to their face, fast" }, cc.claimSentences(c)), []);
+});
+
+test("answerClaims: a self-image answer turned around ('They think I have a plan, I'm improvising' -> 'you describe it as a plan')", () => {
+  const c = blank();
+  c.screenshot_line = "You describe the restaurant as a plan, but the tape reads like improvising.";
+  c.card_summary = "Others see a plan; you say you improvise, and the menu agrees.";
+  const got = fl.answerClaims(c, { q6: "They think I have a plan, I'm improvising" }, cc.claimSentences(c));
+  assert.deepEqual(got.map((r: Comp) => r.path), ["screenshot_line"]);
+});
+
+test("fillerHits: stock filler lines, empty 'WHY:' fields and nothing-lines are flagged; real lines are not", () => {
+  const c = blank();
+  c.why_this_player = "The tape speaks for itself.";
+  c.front_office_fit = "WHY:";
+  c.badges[0].earned_by = "Shows up on the film.";
+  c.season_stats[0].line = "On the tape.";
+  c.ovr_rationale = "The scout has the film, and the film is good.";
+  c.card_summary = "Ran the line for 120 covers a night and still plates every special.";
+  const got = fl.fillerHits(c).map((f: Comp) => f.path);
+  assert.deepEqual(got.sort(), ["badges.0.earned_by", "front_office_fit", "ovr_rationale", "season_stats.0.line", "why_this_player"].sort());
+  assert.deepEqual(fl.fillerHits(blank()), []);
+});
+
+test("backstop never pads: a lone flagged WHY line becomes the résumé's closest bullet, word for word", () => {
+  const c = blank();
+  c.why_this_player = "Payton ran one franchise for eighteen years, the way you ran the line for 120 covers.";
+  const recs = [{ s: 1, path: "why_this_player", sentence: c.why_this_player, claim: "eighteen years", span: "eighteen years", kind: "duration", ok: false }];
+  const { comp } = cc.backstopClaims(c, recs, COOK);
+  assert.equal(comp.why_this_player, "Ran the line on dinner service for 120 covers a night.");
+  assert.deepEqual(fl.fillerHits(comp), []);
+});
+
+test("applyRewrites: a whole field and a badge pair go in; a rewrite with an invented number or a filler line is refused", () => {
+  const c = blank();
+  const units = cc.rewriteUnits(c, [
+    { path: "why_this_player", text: c.why_this_player, why: "x" },
+    { path: "badges.1.label", text: c.badges[1].label, why: "y" },
+    { path: "front_office_fit", text: c.front_office_fit, why: "z" },
+    { path: "ovr_rationale", text: c.ovr_rationale, why: "w" },
+  ]);
+  assert.deepEqual(units.map((u: Comp) => u.path), ["why_this_player", "badges.1", "front_office_fit", "ovr_rationale"]);
+  const reply = JSON.stringify({
+    "1": "Thomas ran the show at the point the way you ran the line on dinner service.",
+    "2": { label: "Runs The Dinner Line", earned_by: "Ran the line on dinner service for 120 covers a night." },
+    "3": "A group that wants 450 covers a night.",
+    "4": "The tape speaks for itself.",
+  });
+  const r = cc.applyRewrites(c, units, reply, COOK);
+  assert.deepEqual(r.applied, ["1", "2"]);
+  assert.match(r.rejected["3"], /invented: 450/);
+  assert.match(r.rejected["4"], /filler/);
+  assert.equal(r.comp.badges[1].label, "Runs The Dinner Line");
+  assert.equal(r.comp.front_office_fit, c.front_office_fit);
+});
+
+test("runClaimStage: a fact the repair can't fix sends its whole field to one rewrite call; the rewrite is re-checked and kept, no cut, no filler", async () => {
+  const c = blank();
+  const BAD = "Dishwasher to owner in eighteen years, one restaurant standing.";
+  c.why_this_player = BAD;
+  const calls: string[] = [];
+  const call = async (sys: string, user: string) => {
+    calls.push(sys.slice(0, 22));
+    return '{"facts":[]}'; // the model desks find nothing; the duration floor finds it
+  };
+  // The repair keeps the slip (rephrased), so the field goes to the rewrite desk.
+  const repair = async (comp: Comp, items: Comp[]) => {
+    assert.ok(items.some((it) => it.notes.some((n: string) => /2008.*2019.*11 years/.test(n))), "the repair is told the real span");
+    return { ...comp, why_this_player: "Dishwasher to owner in eighteen years, and one restaurant standing." };
+  };
+  let asked = "";
+  const rewrite = async (sys: string, user: string) => {
+    asked = user;
+    assert.ok(sys.startsWith("You are the rewrite desk"));
+    return JSON.stringify({ "1": "Isiah Thomas ran one team his whole way, and you went dishwasher to owner in eleven years." });
+  };
+  const st = await cc.runClaimStage(c, COOK, { q5: "Try to coach them up" }, call, repair, { rewrite });
+  const msg = JSON.parse(asked);
+  assert.equal(msg.units.length, 1);
+  assert.equal(msg.units[0].field, "why_this_player");
+  assert.ok(msg.dated_lines.some((l: string) => /2008 to 2011/.test(l)), "the rewrite desk gets the dated lines");
+  assert.ok(msg.quiz_answers.some((a: string) => /coach them up/.test(a)), "and the quiz answers");
+  assert.equal(st.comp.why_this_player, "Isiah Thomas ran one team his whole way, and you went dishwasher to owner in eleven years.");
+  assert.deepEqual(st.cut, []);
+  assert.deepEqual(st.filler, []);
+  assert.deepEqual(st.rewrite.applied, ["1"]);
+});
+
+test("runClaimStage: when the rewrite still carries the fact, the backstop uses a résumé line, never filler", async () => {
+  const c = blank();
+  c.why_this_player = "Dishwasher to owner in eighteen years, one restaurant standing.";
+  const st = await cc.runClaimStage(c, COOK, {}, async () => '{"facts":[]}', async (comp: Comp) => comp, {
+    rewrite: async () => JSON.stringify({ "1": "Dishwasher to owner in nearly two decades, one restaurant standing." }),
+  });
+  assert.ok(!/eighteen|two decades/.test(st.comp.why_this_player), st.comp.why_this_player);
+  assert.ok(st.rewrite.verify.some((r: Comp) => r.span === "nearly two decades"));
+  assert.deepEqual(st.filler, []);
+  assert.ok(COOK.includes(st.comp.why_this_player.replace(/\.$/, "")), "the line is the résumé's own");
+});
+
+test("orderClaims: a plain list followed by 'then a year building' is not an order claim; a 'then' sequence still is", () => {
+  const R2 = "Editor | ESPN | 2022 - 2024\nEditor | Complex | 2014 - 2017\nEditor | Barstool | 2011 - 2014";
+  const c = blank();
+  c.ovr_rationale = "Fifteen years across ESPN, Complex and Barstool, then a year building your own products.";
+  c.card_summary = "You started at Barstool, then ESPN, then Complex.";
+  assert.deepEqual(cc.orderClaims(c, R2).map((r: Comp) => r.path), ["card_summary"]);
+});
+
+test("runClaimStage: a re-check read that calls a span wrong is overruled when the résumé's dates prove it right", async () => {
+  const c = blank();
+  c.card_summary = "Dishwasher to owner in eighteen years, one room standing.";
+  const FIX = "Dishwasher to owner in eleven years, one room standing.";
+  const call = async (_s: string, user: string) => {
+    const sents = cc.claimSentences({ ...c, card_summary: FIX });
+    return user.includes(FIX) ? JSON.stringify({ facts: [1, 2].map(() => ({ s: sents.find((x: Comp) => x.text === FIX).s, span: "in eleven years", ok: false, kind: "duration" })) }) : '{"facts":[]}';
+  };
+  const st = await cc.runClaimStage(c, COOK, {}, call, async (comp: Comp) => ({ ...comp, card_summary: FIX }));
+  assert.equal(st.comp.card_summary, FIX);
+  assert.deepEqual(st.cut, []);
+});
+
+test("answerClaims: live misses 12/16 ('Improvises Then Calls It A Plan', 'You say you run the whole building')", () => {
+  const c = blank();
+  c.badges[1].label = "Improvises Then Calls It A Plan";
+  c.screenshot_line = "You say you run the whole building, and the tape reads like a director with six managers.";
+  assert.deepEqual(fl.answerClaims(c, { q6: "They think I have a plan, I'm improvising" }, cc.claimSentences(c)).map((r: Comp) => r.path), ["badges.1.label"]);
+  assert.deepEqual(fl.answerClaims(c, { q6: "They think I run more than I do" }, cc.claimSentences(c)).map((r: Comp) => r.path), ["screenshot_line"]);
 });
