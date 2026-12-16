@@ -160,19 +160,31 @@ const post = (careerText: string) =>
 const fake = () => (globalThis as any).__fake;
 beforeEach(() => ((globalThis as any).__fake = { calls: [], comp: JSON.stringify(blank()), repair: "{}", claims: '{"claims":[]}' }));
 
-test("route: an unsupported claim rides the one repair call and the report comes back repaired (2 extra calls total only when something is flagged)", async () => {
+test("route: an unsupported hard fact rides the one repair call, the rewrite is re-checked, and the report comes back repaired", async () => {
   const c = blank();
   c.card_summary = `${SIX} Quiet.`;
   fake().comp = JSON.stringify(c);
   const sents = cc.claimSentences(c);
-  fake().claims = JSON.stringify({ claims: [{ s: sents.find((x: Comp) => x.text === SIX).s, claim: "six teams", kind: "count", ok: false, span: "six times", why: "no count" }] });
+  const s = sents.find((x: Comp) => x.text === SIX).s;
+  // Only the call whose chunk holds the sentence flags it; the re-check of the rewrite finds nothing.
+  fake().claims = (user: string) => (user.includes(SIX) ? JSON.stringify({ facts: [{ s, span: "six times", resume: "nothing", ok: false, kind: "count" }] }) : '{"facts":[]}');
   fake().repair = JSON.stringify({ "1": "You have started a few desks from scratch." });
   const res = await post(RESUME);
   const body = await res.json();
   assert.equal(res.status, 200);
-  assert.deepEqual(fake().calls.map((x: Comp) => `${x.kind}${x.claim ? ":claim" : ""}`), ["stream", "create:claim", "create"]);
-  assert.match(JSON.parse(fake().calls[2].params.messages[0].content).passages[0].notes[0], /six times/);
+  const kinds = fake().calls.map((x: Comp) => `${x.kind}${x.claim ? ":claim" : ""}`);
+  // 3 runs of sentences x 3 reads, then the repair, then 3 reads of the one rewritten sentence.
+  assert.deepEqual(kinds, ["stream", ...Array(9).fill("create:claim"), "create", ...Array(3).fill("create:claim")]);
+  assert.match(JSON.parse(fake().calls[10].params.messages[0].content).passages[0].notes[0], /six times/);
+  assert.match(fake().calls[11].params.messages[0].content, /You have started a few desks from scratch\./);
+  assert.ok(!fake().calls[11].params.messages[0].content.includes("Quiet w"), "the re-check sees only the rewritten sentence");
   assert.equal(body.comp.card_summary, "You have started a few desks from scratch. Quiet.");
+});
+
+test("route: nothing flagged and no voice problem means no repair call and no re-check", async () => {
+  await post(RESUME);
+  const kinds = fake().calls.map((x: Comp) => `${x.kind}${x.claim ? ":claim" : ""}`);
+  assert.deepEqual(kinds, ["stream", ...Array(9).fill("create:claim")]);
 });
 
 test("route: the repair keeps the claim, so the backstop cuts the sentence", async () => {
@@ -198,10 +210,158 @@ test("route: if the claim check fails, the report still ships, and the code floo
   assert.ok(!body.comp.card_summary.includes("six times"));
 });
 
-test("route: the claim check is one create call on the claim model, with the résumé and the quiz answers in it", async () => {
+test("route: the claim calls run on Haiku 5.5 with thinking off, and carry the résumé, its dated lines and the quiz answers", async () => {
   await post(RESUME);
   const call = fake().calls.find((x: Comp) => x.claim);
-  assert.equal(call.params.model, "claude-sonnet-5-5");
+  assert.equal(call.params.model, "claude-haiku-5-5");
+  assert.deepEqual(call.params.thinking, { type: "disabled" });
   assert.match(call.params.messages[0].content, /RESUME:\nSenior Deputy Editor/);
+  assert.match(call.params.messages[0].content, /DATED LINES/);
   assert.match(call.params.messages[0].content, /QUIZ ANSWERS:/);
+});
+
+// ---- The fast check's parts ------------------------------------------------------
+
+test("parseClaims reads the {facts} reply: ok:false entries are unsupported, the span is the claim, the résumé note is the why", () => {
+  const sents = [{ s: 1, path: "card_summary", text: TOP }, { s: 2, path: "card_summary", text: "Quiet." }];
+  const r = cc.parseClaims('Here: {"facts":[{"s":1,"span":"one of the top editorial seats","resume":"Senior Deputy Editor","ok":false,"kind":"title"},{"s":2,"span":"Quiet","resume":"x","ok":true,"kind":"count"},{"s":9,"span":"x","ok":false}]}', sents);
+  assert.equal(r.length, 2);
+  assert.deepEqual([r[0].ok, r[0].claim, r[0].span, r[0].kind], [false, "one of the top editorial seats", "one of the top editorial seats", "title"]);
+  assert.match(r[0].why, /Senior Deputy Editor/);
+  assert.equal(r[1].ok, true);
+  assert.deepEqual(cc.parseClaims('{"facts":[]}', sents), []);
+  assert.equal(cc.parseClaims("no json here", sents), null);
+});
+
+test("chunkSentences splits in order and keeps the global sentence numbers", () => {
+  const sents = Array.from({ length: 7 }, (_, i) => ({ s: i + 1, path: "full_report", text: `S${i + 1}.` }));
+  const ch = cc.chunkSentences(sents, 3);
+  assert.deepEqual(ch.map((c: Comp[]) => c.map((x) => x.s)), [[1, 2, 3], [4, 5, 6], [7]]);
+  assert.equal(cc.chunkSentences(sents.slice(0, 2), 3).length, 2);
+});
+
+test("unionClaims keeps one entry per fact across calls (a span inside another counts once) and drops supported ones", () => {
+  const base = { s: 1, path: "card_summary", sentence: SIX, kind: "count" };
+  const u = cc.unionClaims([
+    [{ ...base, claim: "six times", span: "six times", ok: false }],
+    [{ ...base, claim: "from nothing six times", span: "from nothing six times", ok: false }, { ...base, claim: "bored", span: "got bored", ok: false }],
+    [{ ...base, claim: "a team", ok: true }],
+  ]);
+  assert.deepEqual(u.map((x: Comp) => x.span), ["six times", "got bored"]);
+});
+
+test("runClaimCheck: 3 runs x 3 reads; minVotes keeps only what enough reads flagged; a failed read is skipped; all failed is null", async () => {
+  const c = blank();
+  c.card_summary = SIX;
+  const sents = cc.claimSentences(c);
+  const s = sents.find((x: Comp) => x.text === SIX).s;
+  let n = 0;
+  const flagOnce = async (_sys: string, user: string) => {
+    n++;
+    if (n === 2) throw new Error("overloaded");
+    return user.includes(SIX) && n === 1 ? JSON.stringify({ facts: [{ s, span: "six times", ok: false }] }) : '{"facts":[]}';
+  };
+  const one = await cc.runClaimCheck(c, RESUME, {}, flagOnce, { chunks: 3, samples: 3 });
+  assert.equal(one.calls, 9);
+  assert.equal(one.failed, 1);
+  assert.equal(one.claims.length, 1);
+  assert.equal(one.claims[0].votes, 1);
+  n = 0;
+  const two = await cc.runClaimCheck(c, RESUME, {}, flagOnce, { chunks: 3, samples: 3, minVotes: 2 });
+  assert.deepEqual(two.claims, []);
+  const none = await cc.runClaimCheck(c, RESUME, {}, async () => { throw new Error("down"); });
+  assert.equal(none.claims, null);
+});
+
+test("datedLines: spans counted in code, months when given, present = this month, oldest first, education skipped", () => {
+  const cv = [
+    "Head of Editorial | PressBox | Remote | August 2026 - Present",
+    "Editor-in-Chief | Complex | New York, NY | October 2020 - March 2022",
+    "Line Cook, Harbor Grill, San Diego CA, 2011 to 2015",
+    "Culinary certificate, San Diego City College, 2011 to 2012",
+    "- Grew the site to 400,000 uniques by late 2012",
+  ].join("\n");
+  const d = cc.datedLines(cv, new Date("2026-12-16T12:00:00Z"));
+  assert.equal(d.length, 3);
+  assert.match(d[0], /^1\. Line Cook, Harbor Grill.*: 4 years by the years given$/);
+  assert.match(d[1], /^2\. Editor-in-Chief \| Complex.*: 1 year 5 months$/);
+  assert.match(d[2], /^3\. Head of Editorial \| PressBox.*: 0 years 4 months$/);
+});
+
+const CV = [
+  "Senior Deputy Editor | ESPN | Bristol, CT | March 2022 - April 2024",
+  "Editor-in-Chief | Complex | New York, NY | October 2020 - March 2022",
+  "Editor-in-Chief | SportsNet New York (SNY) | New York, NY | June 2018 - September 2020",
+  "Deputy Editor | Bleacher Report | New York, NY | January 2017 - February 2018",
+  "Deputy Editor | Complex | New York, NY | May 2014 - January 2017",
+  "Launch Editor | Barstool Sports | Philadelphia, PA | February 2011 - May 2014",
+].join("\n");
+
+test("orderClaims: employers named in a 'then' sequence the dates rule out are flagged; a right order, a plain list, and Complex twice are not", () => {
+  const c = blank();
+  c.full_report = [
+    "You started at Barstool in 2011, then Bleacher Report, Complex twice, SNY and ESPN.",
+    "You went from Barstool to Complex, then SNY, then Complex again, then ESPN.",
+    "You have worked at ESPN, Barstool and SNY.",
+  ].join("\n\n");
+  const f = cc.orderClaims(c, CV);
+  assert.equal(f.length, 1);
+  assert.match(f[0].sentence, /then Bleacher Report, Complex twice/);
+  assert.equal(f[0].ok, false);
+});
+
+test("overlap traces a rewrite back to the sentence it replaced", () => {
+  assert.ok(cc.overlap("You spent nine years at three outlets as editor-in-chief.", "You spent nine years as editor-in-chief at two outlets.") > 0.35);
+  assert.ok(cc.overlap("You spent nine years at three outlets as editor-in-chief.", "The tape likes the film.") < 0.1);
+});
+
+test("backstop keeps the paragraph breaks around a cut sentence", () => {
+  const c = blank();
+  c.full_report = `First para. ${SIX}\n\nSecond para.`;
+  const recs = [{ s: 1, path: "full_report", sentence: SIX, claim: "six times", span: "six times", kind: "count", ok: false }];
+  assert.equal(cc.backstopClaims(c, recs).comp.full_report, "First para.\n\nSecond para.");
+});
+
+test("runClaimStage: a rewrite that restates the flagged fact is cut on one re-check vote; a voice-only rewrite needs two", async () => {
+  const c = blank();
+  c.card_summary = `${TOP} Quiet start.`;
+  c.ovr_rationale = "Quiet rationale.";
+  const sents = cc.claimSentences(c);
+  const sTop = sents.find((x: Comp) => x.text === TOP).s;
+  const REWRITE = "You held one of the senior editorial seats at ESPN.";
+  const VOICE = "A plain rationale line.";
+  let recheck = 0;
+  const call = async (_sys: string, user: string) => {
+    if (user.includes(TOP)) return JSON.stringify({ facts: [{ s: sTop, span: "one of the top editorial seats", ok: false, kind: "title" }] });
+    if (user.includes(REWRITE) || user.includes(VOICE)) {
+      recheck++;
+      const now = cc.claimSentences({ ...c, card_summary: `${REWRITE} Quiet start.`, ovr_rationale: VOICE });
+      // One of the three re-check reads flags each rewrite.
+      return recheck % 3 === 1
+        ? JSON.stringify({ facts: [
+          { s: now.find((x: Comp) => x.text === REWRITE).s, span: "one of the senior editorial seats", ok: false, kind: "title" },
+          { s: now.find((x: Comp) => x.text === VOICE).s, span: "A plain rationale line", ok: false, kind: "title" },
+        ] })
+        : '{"facts":[]}';
+    }
+    return '{"facts":[]}';
+  };
+  const repair = async (comp: Comp, items: Comp[]) => {
+    assert.equal(items.length, 1);
+    return { ...comp, card_summary: `${REWRITE} Quiet start.`, ovr_rationale: VOICE };
+  };
+  const st = await cc.runClaimStage(c, RESUME, {}, call, repair);
+  assert.equal(st.comp.card_summary, "Quiet start.");
+  assert.equal(st.comp.ovr_rationale, VOICE);
+  assert.equal(st.checkOk, true);
+});
+
+test("runClaimStage fails open: every claim call throws, the repair still runs on the voice items, nothing is cut", async () => {
+  const c = blank();
+  let repaired = false;
+  const st = await cc.runClaimStage(c, RESUME, {}, async () => { throw new Error("down"); }, async (comp: Comp) => { repaired = true; return comp; });
+  assert.equal(st.checkOk, false);
+  assert.ok(repaired);
+  assert.deepEqual(st.cut, []);
+  assert.deepEqual(st.comp, c);
 });

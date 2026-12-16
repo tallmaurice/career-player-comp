@@ -1,7 +1,13 @@
 // Stands in for @anthropic-ai/sdk in the route test. It records every request
 // and answers from globalThis.__fake: { comp: the generation's text, repair: the
 // repair call's text, or an Error to throw }.
-type Fake = { calls: Array<{ kind: "stream" | "create"; params: any; claim?: boolean }>; comp: string; repair: string | Error; claims?: string | Error };
+type Fake = {
+  calls: Array<{ kind: "stream" | "create"; params: any; claim?: boolean }>;
+  comp: string;
+  repair: string | Error;
+  // The claim check's reply: fixed text, an Error to throw, or a function of the call's user message.
+  claims?: string | Error | ((user: string) => string | Error);
+};
 const fake = (): Fake => (globalThis as any).__fake;
 const reply = (text: string) => ({ content: [{ type: "text", text }] });
 
@@ -16,7 +22,8 @@ export default class Anthropic {
       // The claim check's call (its system prompt opens "You are the fact desk") answers from fake().claims.
       const isClaim = typeof params.system === "string" && params.system.startsWith("You are the fact desk");
       fake().calls.push({ kind: "create", params, claim: isClaim });
-      const r = isClaim ? (fake().claims ?? '{"claims":[]}') : fake().repair;
+      const c = fake().claims ?? '{"claims":[]}';
+      const r = isClaim ? (typeof c === "function" ? c(params.messages[0].content) : c) : fake().repair;
       if (r instanceof Error) throw r;
       return reply(r);
     },
