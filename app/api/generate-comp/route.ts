@@ -27,7 +27,11 @@ import type { Comp, QuizAnswers } from "@/lib/types";
 import { finalizeFacts } from "@/lib/engine/report-facts";
 import { SYSTEM_STRING, buildUserMessage, parseComp, PLAYER_POOL } from "@/lib/engine";
 import { retrieveCandidates } from "@/lib/engine/retrieval";
-import { runVoiceRepair } from "@/lib/engine/voice-checks";
+import { runVoiceRepair, type RepairItem } from "@/lib/engine/voice-checks";
+import {
+  CLAIM_SYSTEM, claimSentences, claimMessage, parseClaims, claimRepairItems, backstopClaims, timesClaims,
+  type ClaimRecord,
+} from "@/lib/engine/claim-check";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -62,6 +66,15 @@ const REPAIR_MODEL = process.env.REPAIR_MODEL || "claude-sonnet-5-5";
 // Sonnet 5.5's "off" is between_tools (it rejects "disabled"); Haiku 5.5 thinks unless told not to.
 const REPAIR_THINKING = REPAIR_MODEL.includes("sonnet-5") ? ({ type: "between_tools" } as const) : ({ type: "disabled" } as const);
 const REPAIR_MAX_TOKENS = 2000;
+// The claim check (lib/engine/claim-check.ts): one extra call after the draft that lists every specific
+// claim about the person and marks it supported or not. Its unsupported claims ride in the voice repair
+// call above. It fails open: if it errors or runs long, the report goes out with the code checks only.
+const CLAIM_MODEL = process.env.CLAIM_MODEL || "claude-sonnet-5-5";
+const CLAIM_THINKING = CLAIM_MODEL.includes("sonnet-5") ? ({ type: "between_tools" } as const) : ({ type: "disabled" } as const);
+const CLAIM_MAX_TOKENS = 6000;
+const CLAIM_TIMEOUT_MS = 40_000;
+// CPC_AUDIT=1 adds the claim list and timings to the response (test runs only; off in production).
+const AUDIT = process.env.CPC_AUDIT === "1";
 const REPAIR_TIMEOUT_MS = 40_000;
 // Abort comfortably under maxDuration so the user gets the friendly message, not
 // a 504. Streaming keeps the call robust across the full budget. 105s leaves
@@ -293,11 +306,43 @@ async function generateCandidate(
 
 /** The voice checks after parsing, with their one repair call. Whatever the
  *  repair leaves is logged, not retried; any failure keeps the comp as it was. */
+/** The claim check: every specific claim about the person, supported or not. Null when the call failed. */
+async function checkClaims(
+  client: Anthropic,
+  comp: Comp,
+  careerText: string,
+  answers: QuizAnswers,
+  signal: AbortSignal,
+  usage?: { in: number; out: number },
+): Promise<ClaimRecord[] | null> {
+  const sents = claimSentences(comp);
+  try {
+    const msg = await client.messages.create(
+      {
+        model: CLAIM_MODEL,
+        max_tokens: CLAIM_MAX_TOKENS,
+        thinking: CLAIM_THINKING as never,
+        system: CLAIM_SYSTEM,
+        messages: [{ role: "user", content: claimMessage(comp, careerText, answers, sents) }],
+      },
+      { signal: AbortSignal.any([signal, AbortSignal.timeout(CLAIM_TIMEOUT_MS)]) },
+    );
+    if (usage && msg.usage) { usage.in += msg.usage.input_tokens ?? 0; usage.out += msg.usage.output_tokens ?? 0; }
+    const parsed = parseClaims(textFromMessage(msg), sents);
+    if (!parsed) console.error("[generate-comp] claim check reply could not be read; sending the report with the code checks only");
+    return parsed;
+  } catch (err) {
+    console.error("[generate-comp] claim check failed; sending the report with the code checks only:", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
 async function voiceRepair(
   client: Anthropic,
   comp: Comp,
   careerText: string,
   signal: AbortSignal,
+  extra: RepairItem[] = [],
 ): Promise<Comp> {
   try {
     const r = await runVoiceRepair(comp, careerText, async (system, user) => {
@@ -313,7 +358,7 @@ async function voiceRepair(
         { signal: AbortSignal.any([signal, AbortSignal.timeout(REPAIR_TIMEOUT_MS)]) },
       );
       return textFromMessage(msg);
-    });
+    }, extra);
     if (r.remaining.length) {
       console.warn(
         `[generate-comp] voice checks: ${r.found.length} found, ${r.applied.length} repaired, still failing:`,
@@ -508,7 +553,23 @@ export async function POST(req: Request): Promise<Response> {
         { status: 503 },
       );
     }
-    comp = await voiceRepair(anthropic, comp, careerText, controller.signal);
+    const t0 = Date.now();
+    const usage = { in: 0, out: 0 };
+    const checked = await checkClaims(anthropic, comp, careerText, answers, controller.signal, usage);
+    const tCheck = Date.now() - t0;
+    // The code floor ("<number> times" with no such number in the résumé) runs even when the call failed.
+    const claims: ClaimRecord[] = [...(checked ?? [])];
+    for (const f of timesClaims(comp, careerText)) {
+      if (!claims.some((c) => !c.ok && c.path === f.path && c.sentence === f.sentence)) claims.push(f);
+    }
+    const draftComp = comp;
+    comp = await voiceRepair(anthropic, comp, careerText, controller.signal, claimRepairItems(claims));
+    const tRepair = Date.now() - t0 - tCheck;
+    const backstop = backstopClaims(comp, claims);
+    comp = backstop.comp;
+    if (backstop.cut.length) {
+      console.warn("[generate-comp] claim backstop cut:", backstop.cut.map((c) => `${c.path}: ${c.text}`).join(" | "));
+    }
     // Career length, STATUS (from OVR) and the file number are set in code, last.
     comp = finalizeFacts(comp, careerText);
     const scouted = await recordScouted(ip);
@@ -516,7 +577,11 @@ export async function POST(req: Request): Promise<Response> {
       await burnPass(paidSession);
     }
     return Response.json(
-      { comp, scouted: scouted ?? undefined },
+      {
+        comp,
+        scouted: scouted ?? undefined,
+        ...(AUDIT ? { audit: { draft: draftComp, claims, cut: backstop.cut, checkOk: checked !== null, msCheck: tCheck, msRepair: tRepair, usage } } : {}),
+      },
       { status: 200 },
     );
   } catch (err) {

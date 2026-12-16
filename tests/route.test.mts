@@ -47,7 +47,8 @@ beforeEach(() => ((globalThis as any).__fake = { calls: [], comp: JSON.stringify
 test("a short résumé keeps the 2400-token cap, and a clean report makes no repair call", async () => {
   const res = await post("Editor at a newspaper, 2015 to 2020.");
   assert.equal(res.status, 200);
-  assert.deepEqual(fake().calls.map((c: any) => c.kind), ["stream"]);
+  assert.deepEqual(fake().calls.map((c: any) => c.kind), ["stream", "create"]); // the draft, then the claim check; no repair call
+  assert.equal(fake().calls[1].claim, true);
   assert.equal(fake().calls[0].params.max_tokens, 2400);
 });
 
@@ -59,9 +60,9 @@ test("a long résumé gets 3600 tokens; a flagged passage goes to one Haiku repa
   const res = await post("Editor at a newspaper. ".repeat(400));
   const body = await res.json();
   assert.equal(res.status, 200);
-  assert.deepEqual(fake().calls.map((c: any) => c.kind), ["stream", "create"]);
+  assert.deepEqual(fake().calls.map((c: any) => c.kind), ["stream", "create", "create"]);
   assert.equal(fake().calls[0].params.max_tokens, 3600);
-  const repair = fake().calls[1].params;
+  const repair = fake().calls[2].params;
   assert.equal(repair.model, "claude-sonnet-5-5");
   assert.deepEqual(repair.thinking, { type: "between_tools" });
   assert.equal(JSON.parse(repair.messages[0].content).passages[0].text, "He rebuilt the desk in a year.");
@@ -93,7 +94,7 @@ test("REPAIR_MODEL switches the repair model (Haiku 5.5 thinks off with \"disabl
       body: JSON.stringify({ careerText: "Editor at a newspaper, 2015 to 2020.", answers }),
     }));
     assert.equal(res.status, 200);
-    const repair = fake().calls[1].params;
+    const repair = fake().calls[2].params;
     assert.equal(repair.model, "claude-haiku-5-5");
     assert.deepEqual(repair.thinking, { type: "disabled" });
   } finally {

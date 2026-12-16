@@ -31,7 +31,7 @@ import type { Comp } from "@/lib/types";
 import { FEW_SHOT_EXAMPLES } from "./system-prompt";
 import { careerYears, numberWord, statusForOvr, descriptorTierClash, draftSlot, draftNoteClash } from "./report-facts";
 
-export type VoiceProblem = "pronoun" | "isnt-shape" | "count" | "crutch" | "copy" | "theme" | "banned" | "pair" | "call-shape" | "years" | "tier" | "slot";
+export type VoiceProblem = "pronoun" | "isnt-shape" | "count" | "crutch" | "copy" | "theme" | "banned" | "pair" | "call-shape" | "years" | "tier" | "slot" | "claim";
 
 /** One passage to rewrite: a sentence (or two, for the two-sentence shape)
  *  inside the field at `path` ("card_summary", "badges.1.earned_by", ...).
@@ -49,7 +49,7 @@ export type VoiceRepairResult = {
 };
 
 // Fields that describe only the person, never the player.
-function personPaths(c: Comp): string[] {
+export function personPaths(c: Comp): string[] {
   return [
     "screenshot_line", "card_summary", "ovr_rationale", "archetype_title", "front_office_fit",
     ...c.badges.flatMap((_, i) => [`badges.${i}.label`, `badges.${i}.earned_by`]),
@@ -61,15 +61,15 @@ function personPaths(c: Comp): string[] {
 }
 
 // Every prose field (stat_line is a stat block, not prose).
-function prosePaths(c: Comp): string[] {
+export function prosePaths(c: Comp): string[] {
   return [...personPaths(c), "full_report", "why_this_player", "secondary_comp", "comp_tone"];
 }
 
-function getAt(obj: unknown, path: string): unknown {
+export function getAt(obj: unknown, path: string): unknown {
   return path.split(".").reduce<any>((o, k) => (o == null ? undefined : o[k]), obj);
 }
 
-function setAt(obj: unknown, path: string, value: string): void {
+export function setAt(obj: unknown, path: string, value: string): void {
   const keys = path.split(".");
   const last = keys.pop()!;
   const parent = keys.reduce<any>((o, k) => o[k], obj);
@@ -79,7 +79,7 @@ function setAt(obj: unknown, path: string, value: string): void {
 // ---- Sentences and fields -----------------------------------------------------
 
 /** Sentence spans (exact offsets, so a passage is always a substring of the field). */
-function sentenceSpans(text: string): Array<{ start: number; end: number }> {
+export function sentenceSpans(text: string): Array<{ start: number; end: number }> {
   const spans: Array<{ start: number; end: number }> = [];
   const boundary = /[.!?]["”’)]?(?=\s+["“‘(]?[A-Z0-9])/g;
   let start = 0;
@@ -452,6 +452,7 @@ Problems:
 - years: the passage gives the length of the career as a number that is not the résumé's. The notes give the right one; say that number.
 - tier: the contract descriptor names a deal tier other than the report's STATUS. The notes give the STATUS; describe a deal that fits it.
 - slot: the draft note says a round or place in the round that is not the pick's. The notes give the right one; say that, or drop it.
+- claim: the passage states a specific about the person (a count, a year, a title, how senior a seat was, a team size, a ranking, "top"/"best", or a habit or motive stated as fact) that the résumé and quiz answers do not support; the notes name it. Say only what the résumé supports, or turn it into the scout's read ("reads like", "the tape suggests"), or cut that part and keep the rest of the joke. Do not swap it for another invented specific, and do not restate it in other words.
 - pair: a badge's label and its earned_by are one badge. One of them is being rewritten, so rewrite both together: the label names what the new earned_by earns, and the earned_by explains the new label. A label stays a short Title Case label.
 
 Facts: a rewrite may use only facts that are already in the résumé or in the report. Do not add a name, a place, an employer, a person, a title or a number that appears in neither. A number stays attached to the claim it came with in the résumé: never move a figure to another claim or job, and never present a sitewide or company-wide figure as one team's or vertical's. Counts and behaviors attributed to the person ("six times", "every time", "handed it off", "left once it was built", a playbook, a habit) must come from the résumé or the quiz answers. A read of their personality may stay, but as the scout's read ("reads like", "the tape suggests"), never as a fact about what they did. If the résumé does not give the count or the behavior, drop it or turn it into that read. If a note says a rewrite used facts that are in neither, redo it without them.
@@ -463,7 +464,7 @@ Return JSON only, nothing before or after: {"<id>": "<rewritten passage>", ...} 
 // No surrounding paragraph goes along: in round 5 Haiku pasted it back into its rewrite.
 export function repairMessage(items: RepairItem[], careerText = "", player = ""): string {
   // A count, a repeated joke or a copied line needs a different résumé fact, so the résumé goes along (it is most of the message's cost); the other fixes don't.
-  const needsFacts = items.some((it) => it.problems.some((p) => p === "theme" || p === "count" || p === "copy"));
+  const needsFacts = items.some((it) => it.problems.some((p) => p === "theme" || p === "count" || p === "copy" || p === "claim"));
   return JSON.stringify({
     ...(player ? { player } : {}),
     ...(needsFacts && careerText.trim() ? { resume: careerText } : {}),
@@ -590,12 +591,28 @@ function vet(items: RepairItem[], rewrites: Record<string, string>, resume: stri
 /** Check, repair, vet, send the failures back once, then keep the original text of
  *  whatever still fails. The repaired comp is kept even when a check still finds
  *  something; `remaining` says what. */
+/** Fold extra passages (the claim check's) into the checks' passages: the same sentence becomes one passage
+ *  with both problems; a passage that overlaps another is widened to cover it. */
+export function mergeItems(found: RepairItem[], extra: RepairItem[]): RepairItem[] {
+  const out = found.map((it) => ({ ...it, problems: [...it.problems], ...(it.notes ? { notes: [...it.notes] } : {}) }));
+  for (const e of extra) {
+    const mine = out.find((it) => it.path === e.path && (it.text.includes(e.text) || e.text.includes(it.text)));
+    if (mine) {
+      if (e.text.length > mine.text.length) mine.text = e.text;
+      mine.problems = [...new Set([...mine.problems, ...e.problems])];
+      if (e.notes?.length) mine.notes = [...(mine.notes ?? []), ...e.notes];
+    } else out.push({ ...e, problems: [...e.problems], ...(e.notes ? { notes: [...e.notes] } : {}) });
+  }
+  return out.map((it, i) => ({ ...it, id: String(i + 1) }));
+}
+
 export async function runVoiceRepair(
   comp: Comp,
   careerText: string,
   callModel: (system: string, user: string) => Promise<string>,
+  extra: RepairItem[] = [],
 ): Promise<VoiceRepairResult> {
-  const found = findVoiceIssues(comp, careerText);
+  const found = extra.length ? mergeItems(findVoiceIssues(comp, careerText), extra) : findVoiceIssues(comp, careerText);
   if (!found.length) return { comp, found, applied: [], rewrites: {}, remaining: [], rejected: [], called: false };
   const items = withBadgePairs(comp, found);
   const ask = async (list: RepairItem[]) => applyRepair(comp, list, await callModel(REPAIR_SYSTEM, repairMessage(list, careerText, comp.player_name))).rewrites;
