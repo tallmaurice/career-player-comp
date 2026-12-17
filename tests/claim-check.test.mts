@@ -904,3 +904,27 @@ test("sentenceSpans r5c: no split after 'St.' or an initial (nurse run 1 shipped
   const k = cc.headlineKeep("screenshot_line", ["You say you run the whole thing."], [{ s: 1, path: "screenshot_line", sentence: "You say you run the whole thing.", claim: "x", span: "You say you run the whole thing", kind: "contradicted", ok: false, floor: true }], { path: "card_summary", text: card, others: [] });
   assert.equal(k.text, got[0]);
 });
+
+test("headline r5c run 2: the cook's draft carries a three-read reversed-answer flag, so the repair's true sentence ships, never the field empty", () => {
+  const P = "ovr_rationale";
+  const draft = "Eighteen years of climbing one ladder into a restaurant that is still open and still named in local reader polls is real mastery, but the menu is built on someone else's recipes, so the ceiling stays close to the floor.";
+  const repair = "Eighteen years from dishwasher to owner of a restaurant that is still open five years on, and a 2020 readers poll win for best new restaurant, is real mastery, but the menu is built on your grandmother's recipes, so the ceiling stays close to the floor.";
+  const recs = [
+    { s: 4, path: P, sentence: draft, claim: "x", span: "still named in local reader polls", kind: "superlative", ok: false, votes: 3 },
+    { s: 4, path: P, sentence: draft, claim: "x", span: "Eighteen years of climbing one ladder", kind: "contradicted", ok: false, votes: 3 },
+    { s: 4, path: P, sentence: repair, claim: "x", span: "a 2020 readers poll win for best new restaurant", kind: "superlative", ok: false, votes: 3 },
+  ];
+  const k = cc.headlineKeep(P, [repair, repair, draft], recs);
+  assert.deepEqual([k.how, k.from, k.text], ["draft", 0, repair]);
+  const c = blank();
+  c.ovr_rationale = repair;
+  const r = cc.backstopClaims(c, recs, COOK, [{ ...blank(), ovr_rationale: repair }, { ...blank(), ovr_rationale: draft }]);
+  assert.equal(r.comp.ovr_rationale, repair);
+  // The duration floor has nothing on the repair's line now (r5b flagged "Eighteen years ... dishwasher to owner").
+  const d = blank();
+  d.ovr_rationale = repair;
+  assert.deepEqual(spansOf(d, COOK), []);
+  // The rewrite refused for "Sonoran" (the résumé says Sonora) goes through.
+  assert.deepEqual(vc.inventedFacts("Built on your grandmother's Sonoran recipes, and Andre Miller never needed a highlight reel.", COOK + "\nrecipes from Sonora", { player_name: "Andre Miller" }), []);
+  assert.deepEqual(vc.inventedFacts("A Gannett-style chain bought it.", COOK, { player_name: "Andre Miller" }), ["Gannett-style"]);
+});

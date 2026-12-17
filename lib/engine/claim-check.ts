@@ -324,12 +324,15 @@ export function headlineKeep(path: string, versions: string[], records: ClaimRec
     const pick = spans.length > 1 ? clean(borrow.path, borrow.text).find((sp) => !seen.has(norm(borrow.text.slice(sp.start, sp.end)))) : undefined;
     if (pick) return { text: borrow.text.slice(pick.start, pick.end).trim(), how: "borrowed", from: -1, moved: { start: pick.start, end: pick.end } };
   }
-  // A headline field never ships empty (12/17 r5c). Last resort: the draft's first sentence that no code floor
+  // A headline field never ships empty (12/17 r5c). Last resort: the draft's (then the repair's) first sentence that no code floor
   // flags, even if model reads did (r5b: "Fifteen years of steady climbing across six newsrooms", true, three
   // reads). Not a sentence that carries a firm reversed-answer flag ("contradicted"): that's the r5a nurse line
   // three reads caught, and a turned-around answer in a headline is worse than a thin field. Nothing left: empty.
-  const last = idx[idx.length - 1];
-  if (last !== undefined) {
+  // The draft first, then the repair's version (r5c run 2: the cook's draft carried a three-read "contradicted"
+  // flag, and the repair's true "a 2020 readers poll win" line had only model reads). Never the rewrite when an
+  // earlier version exists: r5b's Maurice B rewrite was the garbled "one-year gap" line.
+  // (Index 0 stands for the repair too when no rewrite changed the field: identical versions keep their first index.)
+  for (const last of (idx.includes(1) ? idx.filter((i) => i > 0) : idx).reverse()) {
     const v = versions[last];
     // Floors ran on the draft itself, so a floor record counts here only on the exact sentence it was made on (r5b:
     // the repair's "Fifteen years ... to ESPN" floor flag matched the draft's true "Fifteen years ... six newsrooms"
@@ -393,7 +396,7 @@ export function backstopClaims(comp: Comp, records: ClaimRecord[], careerText = 
       for (let i = cut.length - 1; i >= 0; i--) {
         if (cut[i].path === e.path && ks.includes(norm(cut[i].text))) kept.push(...cut.splice(i, 1).map((c) => ({ ...c, why: `${c.why} (kept: ${k.how === "draft" ? "model reads only, no code floor; a headline field never ships empty" : "one model read, no code floor"})` })));
       }
-      if (k.from > 0 || k.how !== "trimmed") kept.push({ path: e.path, text: k.text, why: k.how === "empty" ? "every version flagged by a code floor or a reversed answer in every sentence; left empty" : k.how === "borrowed" ? "every version firm-flagged; borrowed the card summary's first clean sentence" : k.how === "draft" ? "every version firm-flagged; kept the draft's first sentence no code floor flags (model reads only)" : `went back to an earlier version (${k.from === 1 ? "the repair's" : "the draft's"})` });
+      if (k.from > 0 || k.how !== "trimmed") kept.push({ path: e.path, text: k.text, why: k.how === "empty" ? "every version flagged by a code floor or a reversed answer in every sentence; left empty" : k.how === "borrowed" ? "every version firm-flagged; borrowed the card summary's first clean sentence" : k.how === "draft" ? `every version firm-flagged; kept the ${k.from === 1 ? "repair's" : "draft's"} first sentence no code floor flags (model reads only)` : `went back to an earlier version (${k.from === 1 ? "the repair's" : "the draft's"})` });
       continue;
     }
     const badge = /^badges\.(\d+)\.(label|earned_by)$/.exec(e.path);

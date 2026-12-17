@@ -548,6 +548,8 @@ export function inventedFacts(text: string, resume: string, comp: Comp, isLabel 
     const w = m[0];
     const n = norm(w);
     if (NOT_NAMES.has(n) || words.has(n) || bad.includes(w)) continue;
+    // A place's adjective: "Sonoran" from "Sonora", "Philadelphian" (12/17 r5c: a right cook rewrite was refused).
+    if (["n", "an", "ian", "ese"].some((suf) => n.length > suf.length + 3 && n.endsWith(suf) && words.has(n.slice(0, -suf.length)))) continue;
     const starts = m.index === 0 || /[.!?:"“\n]\s*$/.test(text.slice(0, m.index));
     if (starts && !/^\s+\p{Lu}/u.test(text.slice(m.index + w.length))) continue;
     bad.push(w);
