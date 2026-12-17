@@ -286,3 +286,254 @@ export function fillerHits(comp: Comp): Array<{ path: string; text: string; why:
   }
   return out;
 }
+
+// ---- Numbers (round 4, 12/17) -----------------------------------------------------
+// Every number the report states about the person must be in the résumé or the quiz answers (same number, digit
+// or spelled form), or come straight from them: a difference or ratio of two figures on one résumé line, a count
+// of the dated roles, a span from the dates (as durationClaims computes them), a year the person was working.
+// Left alone: numbers about the comp player, basketball stats in the comedy, numbers the engine assigns (OVR,
+// POT, stat line, contract, draft pick), one/a/single, ordinal words ("first", "third"), clock times, idioms.
+
+const ONES: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+const ONE_DIGIT: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 };
+const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const SCALE: Record<string, number> = { hundred: 1e2, thousand: 1e3, million: 1e6, billion: 1e9, k: 1e3, m: 1e6, mm: 1e6, b: 1e9, bn: 1e9 };
+// "one hundred and twenty" and "a hundred and twenty" are 120; a bare "a hundred" is a figure of speech and is skipped.
+const SPELLED = `(?:one(?=\\s+(?:hundred|thousand|million|billion)\\b)|a(?=\\s+(?:hundred|thousand)\\s+(?:and\\s+)?(?:${[...Object.keys(TENS), ...Object.keys(ONES), ...Object.keys(ONE_DIGIT)].join("|")})\\b)|(?:${Object.keys(TENS).join("|")})(?:[- ](?:${Object.keys(ONE_DIGIT).join("|")}))?|${Object.keys(ONES).join("|")}|half a dozen|a dozen|dozen)`;
+const QUALIFIER = /(?:about|roughly|around|nearly|almost|close to|more than|over|north of|upwards of|some|approximately|just under|just over|better than|~)\s*$/i;
+// A number this close before one of these words is a basketball stat or a rating, not a fact about the person.
+const SPORT_AFTER = /^[\s-]*(?:[\w'’-]+\s+){0,2}?(?:points?|pts|rebounds?|boards|assists?|dimes|steals?|blocks?|turnovers?|ppg|rpg|apg|threes|three-pointers?|treys|dunks?|rings?|titles?|championships?|all-stars?|all-star (?:games?|nods|selections)|all-nba|mvps?|triple-doubles?|double-doubles?|games?|playoffs?|finals|jersey|overall|picks?|draft|foot|feet|inches|-foot|fouls?|free throws?|field goals?|percent from|from (?:three|deep|the line|the field)|minutes a (?:night|game)|wins?|losses|seed|ovr|pot|rating|rated|grade|per game)\b/i;
+const SPORT_BEFORE = /(?:\bno\.|\bnumber|#|\bwore|\bovr|\brated|\brating|\bpot|\bpick|\bround|\bseed|\bgrade|\bshooting|\bwent|\bscored|\baveraged|\baveraging)\s*$/i;
+const IDIOM = /^(?:24\/7|9-to-5|nine-to-five|two-way|one-way|three-point|3-point|two-step|four-letter|catch-22|high-five|first-|second-|20\/20|50\/50|fifty-fifty|100 percent|a hundred percent|one-on-one|1-on-1)/i;
+const ORD_WORD = /^-?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|th|st|nd|rd)\b/i;
+const CLOCK = /^\s*(?:a\.?m\.?|p\.?m\.?|o'clock|in the morning|at night)/i;
+
+export type NumberToken = { at: number; end: number; raw: string; value: number; year: boolean; decade: boolean; qual: boolean; pct: boolean };
+
+function spelledValue(t: string): number {
+  const k = t.toLowerCase().replace(/\s+/g, " ");
+  if (k === "one" || k === "a") return 1;
+  if (k === "half a dozen") return 6;
+  if (k === "a dozen" || k === "dozen") return 12;
+  if (ONES[k]) return ONES[k];
+  const m = /^(\w+)(?:[- ](\w+))?$/.exec(k);
+  if (m && TENS[m[1]]) return TENS[m[1]] + (m[2] ? ONE_DIGIT[m[2]] ?? 0 : 0);
+  return NaN;
+}
+
+/** Every number in a stretch of text: digits ("129M+", "$2.5 million", "20%", "1,400", "2019", "1990s") and spelled
+ *  ("eight-editor", "thirty-five", "a dozen"). One/a/single and ordinal words are not returned. */
+export function numberTokens(text: string): NumberToken[] {
+  const out: NumberToken[] = [];
+  const DIG = /(?<![\w.\/-])\$?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(?:(s)\b|\s?(%|percent\b|k\b|m\b|mm\b|b\b|bn\b|million\b|billion\b|thousand\b|hundred\b)|(st|nd|rd|th)\b)?\+?/gi;
+  for (const m of text.matchAll(DIG)) {
+    const at = m.index!, end = at + m[0].length;
+    const after = text.slice(end);
+    if (/^[A-Za-z]/.test(after) && !m[3] && !m[4] && !m[5]) continue; // "Q4", "3D", "Web3"-like tokens
+    if (/^[\/:]\d/.test(after) || /^-?to-\d/i.test(after)) continue; // 24/7, 9:30, 9-to-5
+    if (CLOCK.test(after)) continue;
+    let v = Number(m[1].replace(/,/g, "") + (m[2] ? `.${m[2]}` : ""));
+    const unit = (m[4] ?? "").toLowerCase();
+    if (SCALE[unit] && (unit.length <= 2 || !/^-/.test(after))) v *= SCALE[unit]; // "400K-uniques" is 400,000; "1 million-pageview story" is one story
+    const isYear = !m[2] && !unit && !m[5] && !m[1].includes(",") && v >= 1950 && v <= 2039;
+    out.push({ at, end, raw: m[0], value: v, year: isYear && !m[3], decade: isYear && !!m[3], qual: QUALIFIER.test(text.slice(0, at)), pct: /^(?:%|percent)/i.test(unit) || /^\s*(?:%|percent(?:age points?)?\b)/i.test(after) });
+  }
+  const SP = new RegExp(`\\b(${SPELLED})(?:\\s+(hundred|thousand|million|billion)(?!-)(?:\\s+(?:and\\s+)?(${SPELLED}))?)?\\b`, "gi");
+  for (const m of text.matchAll(SP)) {
+    const at = m.index!, end = at + m[0].length;
+    if (ORD_WORD.test(text.slice(end))) continue; // "twenty-first"
+    let v = spelledValue(m[1]);
+    if (!Number.isFinite(v)) continue;
+    // "a million-pageview story" is one story; "three hundred and ten beds" is 310.
+    if (m[2]) v = v * SCALE[m[2].toLowerCase()] + (m[3] ? spelledValue(m[3]) || 0 : 0);
+    out.push({ at, end, raw: m[0], value: v, year: false, decade: false, qual: QUALIFIER.test(text.slice(0, at)), pct: /^\s*(?:%|percent)/i.test(text.slice(end)) });
+  }
+  out.sort((a, b) => a.at - b.at);
+  // "from twenty-four to fifteen percent": the first figure is a percentage too.
+  for (let i = out.length - 2; i >= 0; i--) {
+    if (!out[i].pct && out[i + 1].pct && /^\s*(?:to|and|or|-|–|through)\s*$/i.test(text.slice(out[i].end, out[i + 1].at))) out[i].pct = true;
+  }
+  return out;
+}
+
+/** The figures the résumé and answers give, plus the ones that follow from a single line of them. */
+// What a count is of. A figure must stay attached to the same kind of thing the résumé attaches it to: the résumé's
+// "team from 3 to 12" does not support "a dozen employers".
+const CATS: Array<[string, RegExp]> = [
+  ["employers", /^(?:employers?|companies|company|outlets?|brands?|newsrooms?|organizations?|orgs?|jobs?|stops?|shops?|restaurants?|kitchens?|hospitals?|schools?|districts?|firms?|startups?|places|seats|mastheads?|addresses)$/],
+  ["people", /^(?:people|persons?|staff(?:ers)?|writers?|editors?|reporters?|employees?|hires?|nurses?|cooks?|engineers?|managers?|reports|headcount|freelancers?|students?|teachers?|designers?|chefs?|members?|crew|team)$/],
+  ["roles", /^(?:roles?|titles?|promotions?|positions?|rungs?)$/],
+];
+const catOf = (words: string[]): Set<string> => new Set(CATS.filter(([, re]) => words.some((w) => re.test(w))).map(([c]) => c));
+const wordsAfter = (text: string, n: number) => (text.match(/[A-Za-z][A-Za-z'’]*/g) ?? []).slice(0, n).map((w) => w.toLowerCase().replace(/['’]s$/, ""));
+
+type Occurrence = { value: number; cats: Set<string>; derived?: boolean; pct: boolean };
+
+function supportedNumbers(careerText: string, answers: Partial<QuizAnswers>): { values: number[]; years: Set<number>; occ: Occurrence[]; derived: number[]; literal: number[] } {
+  const text = [careerText, ...Object.values(answers).filter((v): v is string => typeof v === "string")].join("\n");
+  const values: number[] = [];
+  const derived: number[] = [];
+  const literal: number[] = [];
+  const occ: Occurrence[] = [];
+  const years = new Set<number>();
+  for (const line of text.split("\n")) {
+    const toks = numberTokens(line);
+    for (const t of toks) {
+      if (t.year) years.add(t.value);
+      else {
+        values.push(t.value);
+        literal.push(t.value);
+        occ.push({ value: t.value, pct: t.pct, cats: catOf([...wordsAfter(line.slice(0, t.at), 99).slice(-3), ...wordsAfter(line.slice(t.end), 4)]) });
+      }
+    }
+    // "from 4.1 to 2.9 hours" supports "1.2 hours"; "from 3 to 12" supports "four times" and "nine".
+    const mine = occ.slice(occ.length - toks.filter((t) => !t.year).length);
+    const plain = mine.filter((o, i) => !toks.filter((t) => !t.year)[i].decade);
+    for (let i = 0; i < plain.length; i++) for (let j = i + 1; j < plain.length; j++) {
+      const [a, b] = [plain[i].value, plain[j].value];
+      const cats = new Set([...plain[i].cats, ...plain[j].cats]);
+      // "a kitchen staff of 9 and a front-of-house team of 7" is 16 staff; "from 3 to 12" is "four times" and 300%.
+      const same = plain[i].pct === plain[j].pct;
+      const d: Array<[number, boolean]> = same ? [[Math.abs(a - b), plain[i].pct], [a + b, plain[i].pct]] : [];
+      if (a && b && same && !plain[i].pct) d.push([Math.max(a, b) / Math.min(a, b), false], [Math.round((Math.abs(b - a) / a) * 100), true]);
+      derived.push(...d.map(([v]) => v));
+      for (const [v, pct] of d) occ.push({ value: v, cats, derived: true, pct });
+    }
+  }
+  values.push(...derived);
+  return { values, years, occ, derived, literal };
+}
+
+const sig = (v: number) => {
+  const s = String(Math.abs(v)).replace(".", "").replace(/^0+/, "").replace(/0+$/, "");
+  return Math.max(1, s.length);
+};
+const roundSig = (v: number, n: number) => (v === 0 ? 0 : Number(v.toPrecision(n)));
+
+/** Does a stated figure match one the résumé gives? Exact; or the résumé's figure rounded to the stated precision
+ *  (129M+ as "130 million", 2+ significant digits only); or within 15% when the report hedges ("about", "over"). */
+function matches(t: NumberToken, values: number[]): boolean {
+  return values.some((r) => {
+    if (Math.abs(r - t.value) < 1e-6 * Math.max(1, r)) return true;
+    if (sig(t.value) >= 2 && t.value >= 100 && roundSig(r, sig(t.value)) === t.value) return true;
+    if (Math.abs(Math.round(r * 10) / 10 - t.value) < 1e-9 && !Number.isInteger(r)) return true; // 1.1999 as 1.2
+    if (t.qual && r > 0 && Math.abs(r - t.value) / r <= 0.15) return true;
+    return false;
+  });
+}
+
+/** Engine-assigned numbers (OVR, POT, the stat line, contract, draft slot, the season rows' years). */
+function engineNumbers(comp: Comp): number[] {
+  const c = comp as Comp & Record<string, unknown>;
+  const bits = [c.ovr, c.pot, c.stat_line, (c.contract as { value?: unknown; years?: unknown } | undefined)?.value, (c.contract as { years?: unknown } | undefined)?.years, (c.draft as { pick?: unknown } | undefined)?.pick, c.position_era, c.grades,
+    ...(c.season_stats ?? []).map((s) => `${s.year} ${s.team}`)];
+  return bits.flatMap((b) => numberTokens(typeof b === "string" || typeof b === "number" ? String(b) : JSON.stringify(b ?? "")).map((t) => t.value));
+}
+
+/** Split a sentence into clauses, so "Payton did it for over a decade, the same way you run a kitchen" keeps the
+ *  player's half apart from the person's. */
+function clauses(text: string): Array<{ at: number; text: string }> {
+  const out: Array<{ at: number; text: string }> = [];
+  const re = /;|:|\s[—–]\s|—|\s--\s|,\s+(?=(?:and|but|while|whereas|just as|the same way|much as|like|where|which|who)\b)|\.\s+/g;
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    out.push({ at: last, text: text.slice(last, m.index!) });
+    last = m.index! + m[0].length;
+  }
+  out.push({ at: last, text: text.slice(last) });
+  return out;
+}
+
+const YOU = /\b(?:you|your|you've|you're|yours|yourself)\b/i;
+
+/** Code floor for numbers about the person: each must be in (or follow directly from) the résumé or answers. */
+export function numberClaims(comp: Comp, careerText: string, answers: Partial<QuizAnswers>, sents: ClaimSentence[], now: Date = new Date()): ClaimRecord[] {
+  if (!careerText.trim()) return [];
+  const { years, occ, literal } = supportedNumbers(careerText, answers);
+  // A percentage matches only a percentage (or a change worked out from two figures); a count only a count.
+  const resumeDurations = durations(careerText).map((d) => d.n);
+  const kin = (t: NumberToken) => occ.filter((o) => o.pct === t.pct).map((o) => o.value);
+  const engine = engineNumbers(comp);
+  const rs = roles(careerText, now);
+  const N = nowParts(now);
+  const nowV = N.y + (N.m - 1) / 12;
+  const allYears = [...years, ...rs.flatMap((r) => [Math.floor(r.start), Math.floor(r.end)])];
+  // Spans the dates give: each role's length, start to start, start to end, any start to now, the whole career.
+  const spans: Array<{ d: number; yearOnly: boolean }> = [];
+  for (const a of rs) {
+    spans.push({ d: a.end - a.start, yearOnly: a.yearOnly }, { d: nowV - a.start, yearOnly: a.yearOnly });
+    for (const b of rs) if (b !== a && b.start > a.start) spans.push({ d: b.start - a.start, yearOnly: a.yearOnly || b.yearOnly }, { d: b.end - a.start, yearOnly: a.yearOnly || b.yearOnly });
+  }
+  // Counts the dated lines give: roles, and distinct employers (with and without the current one / self-employment).
+  const orgs = new Set(rs.map((r) => (r.text.includes("|") ? r.text.split("|")[1] : r.text.split(",")[1] ?? "").trim().toLowerCase().replace(/\s*\(.*\)$/, "")).filter(Boolean));
+  const selfish = [...orgs].filter((o) => /^self|freelance|independent/.test(o)).length;
+  const counts = { roles: [rs.length, rs.length - 1], employers: [orgs.size, orgs.size - 1, orgs.size - selfish, orgs.size - selfish - 1] };
+  const playerNames = (comp.player_name ?? "").split(/\s+/).filter((w) => w.length > 2).map((w) => w.toLowerCase().replace(/[^a-z'’-]/g, ""));
+  const persons = new Set(personPaths(comp));
+  const out: ClaimRecord[] = [];
+  for (const x of sents) {
+    const lower = x.text.toLowerCase();
+    const sentPlayer = playerNames.some((n) => n && new RegExp(`\\b${n}\\b`).test(lower));
+    const durs = durations(x.text);
+    for (const cl of clauses(x.text)) {
+      const cLower = cl.text.toLowerCase();
+      // In the person's own fields the player is named when he comes up ("his own answer" there is the person);
+      // in the full report and the why, a he/she clause with no "you" is the player's.
+      const player = playerNames.some((n) => n && new RegExp(`\\b${n}\\b`).test(cLower))
+        || (!persons.has(x.path) && /\b(?:he|his|him|she|her|hers)\b/i.test(cl.text) && !YOU.test(cl.text)) || /\bboth\b/i.test(cl.text);
+      if (player) continue;
+      const aboutPerson = persons.has(x.path) ? true : x.path === "full_report" ? !sentPlayer || YOU.test(cl.text) : YOU.test(cl.text);
+      if (!aboutPerson) continue;
+      for (const t of numberTokens(cl.text)) {
+        const at = cl.at + t.at, end = cl.at + t.end;
+        const before = x.text.slice(0, at), after = x.text.slice(end);
+        if (t.value === 1 || t.value === 0) continue;
+        if (IDIOM.test(x.text.slice(at))) continue;
+        if (SPORT_AFTER.test(after) || SPORT_BEFORE.test(before)) continue;
+        // An age ("dishwasher at 18") needs the résumé to say it.
+        if (/\b(?:at|by|age|aged|turned|turning)\s*$/i.test(before) && t.value >= 14 && t.value <= 90 && !/^\s*(?:%|percent|[A-Za-z]*\s*(?:people|staff|beds|seats|covers|stories|writers|editors))/i.test(after)) {
+          if (literal.includes(t.value)) continue;
+          out.push({ s: x.s, path: x.path, sentence: x.text, claim: `age ${t.raw}`, kind: "count", ok: false, span: t.raw, why: `the résumé gives no age; ${t.raw} reads as one` });
+          continue;
+        }
+        // Lengths of time in years go by the dates.
+        // "7 seasons as owner" is a length in years too.
+        const season = /^[\s-]+seasons?\b/i.test(after) ? { at, end, raw: `${t.raw} seasons`, n: t.value, qual: t.qual ? "about" : "" }
+          : /^[\s-]+months?\b/i.test(after) && t.value >= 6 && !matches(t, kin(t)) ? { at, end, raw: `${t.raw} months`, n: t.value / 12, qual: "about" } : undefined;
+        const dur = durs.find((d) => d.at <= at && d.end >= end) ?? season;
+        if (dur) {
+          if (dur.n <= 1 || engine.includes(dur.n) || resumeDurations.some((n) => Math.abs(n - dur.n) < 0.01) || spans.some((s) => fits(dur, s.d, s.yearOnly))) continue;
+          out.push({ s: x.s, path: x.path, sentence: x.text, claim: dur.raw, kind: "duration", ok: false, span: dur.raw, why: `no span on the résumé's dates comes to ${dur.raw} (the whole career is ${fmtYears(nowV - (rs[0]?.start ?? nowV))})` });
+          continue;
+        }
+        if (engine.includes(t.value)) continue;
+        if (t.year) {
+          const since = /\b(?:since|from|starting in|as of|back in|in)\s*$/i.test(before);
+          const inRole = rs.some((r) => t.value > Math.floor(r.start) && t.value < Math.floor(r.end));
+          if (years.has(t.value) || t.value === N.y || allYears.includes(t.value) || (inRole && !/\bsince\s*$/i.test(before))) continue;
+          out.push({ s: x.s, path: x.path, sentence: x.text, claim: t.raw, kind: "duration", ok: false, span: since ? `${before.match(/(\S+\s*)$/)?.[1] ?? ""}${t.raw}`.trim() : t.raw, why: `${t.value} is not a year on the résumé` });
+          continue;
+        }
+        if (t.decade) {
+          if (allYears.some((y) => Math.floor(y / 10) * 10 === t.value)) continue;
+          out.push({ s: x.s, path: x.path, sentence: x.text, claim: t.raw, kind: "duration", ok: false, span: t.raw, why: `the résumé has no year in the ${t.raw}` });
+          continue;
+        }
+        const cats = t.pct ? new Set<string>() : catOf(wordsAfter(after.replace(/^[\s-]+/, ""), 2));
+        const counted = (cats.has("employers") && counts.employers.includes(t.value)) || ((cats.has("roles") || cats.has("employers")) && counts.roles.includes(t.value));
+        if (counted) continue;
+        if (matches(t, kin(t))) {
+          // Same number, but is it a count of the same kind of thing? "six outlets" needs six employers, not six
+          // channels; "a dozen employers" is not the résumé's team of 12.
+          const same = occ.filter((o) => o.pct === t.pct && matches(t, [o.value]));
+          const attached = !cats.size || same.some((o) => [...cats].some((c) => o.cats.has(c)));
+          if (attached) continue;
+          out.push({ s: x.s, path: x.path, sentence: x.text, claim: `${t.raw} ${[...cats][0]}`, kind: "count", ok: false, span: `${t.raw}${after.match(/^[\s-]+[A-Za-z'’]+/)?.[0] ?? ""}`, why: `the résumé's ${t.raw} is a count of something else, not ${[...cats].join("/")}` });
+          continue;
+        }
+        out.push({ s: x.s, path: x.path, sentence: x.text, claim: t.raw, kind: "count", ok: false, span: t.raw, why: `the résumé and answers give no ${t.raw} (use only their own figures, or drop the number)` });
+      }
+    }
+  }
+  return out;
+}

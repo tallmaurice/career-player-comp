@@ -564,3 +564,113 @@ test("answerClaims: live misses 12/16 ('Improvises Then Calls It A Plan', 'You s
   assert.deepEqual(fl.answerClaims(c, { q6: "They think I have a plan, I'm improvising" }, cc.claimSentences(c)).map((r: Comp) => r.path), ["badges.1.label"]);
   assert.deepEqual(fl.answerClaims(c, { q6: "They think I run more than I do" }, cc.claimSentences(c)).map((r: Comp) => r.path), ["screenshot_line"]);
 });
+
+// ---- Round 4: numbers ------------------------------------------------------------
+const numsOf = (c: Comp, resume: string, answers: Comp = {}) => fl.numberClaims(c, resume, answers, cc.claimSentences(c), DEC) as Comp[];
+// Maurice's résumé line 38, as written: it supports "eight-editor desk", "~30 people" and "20 reporters".
+const ESPN = `### Senior Deputy Editor | ESPN | Bristol, CT | March 2022 - April 2024
+- Led all digital basketball coverage (NBA, WNBA, NCAA, recruiting) and combat sports coverage (MMA, boxing, WWE) for ESPN.com: an eight-editor desk coordinating about 20 reporters, roughly 30 people.
+- Restructured the NBA edit organization in 2023, redistributing 17 writers across 6 editors.
+### Editor-in-Chief | SportsNet New York (SNY) | New York, NY | July 2018 - October 2020
+- Rebuilt SNY's digital operation, growing the team from 3 to 12 across editorial, social, reporting, video, and business intelligence; within two months the new process helped SNY close a DraftKings deal.
+- Grew the Yankees' share of SNY.com's audience from 12% to 18% in 2019.`;
+
+test("numberClaims: an invented count about the person is flagged; the résumé's own figures pass", () => {
+  const c = blank();
+  c.card_summary = "You ran a kitchen staff of 23 and still wrote the prep lists.";
+  c.season_stats[0].line = "4 seasons on grill and sauté, 11 line swaps, fluent in two stations";
+  c.strengths[0] = "Ran dinner service for 120 covers a night with a crew of 16"; // 9 + 7 on one line is 16
+  c.badges[0].earned_by = "Opened a 40-seat room after saving for three years.";
+  const got = numsOf(c, COOK);
+  assert.deepEqual(got.map((r) => [r.path, r.span]), [["card_summary", "23"], ["season_stats.0.line", "11"]]);
+  assert.equal(got[0].kind, "count");
+  assert.match(got[0].why, /no 23/);
+});
+
+test("numberClaims: a spelled-out figure matches the résumé's digits and the other way round", () => {
+  const c = blank();
+  c.card_summary = "Dinner service for one hundred and twenty covers a night, on a staff of nine.";
+  c.screenshot_line = "Your forty-seat room is still open five years on.";
+  c.full_report = "You took the line at 120 covers.\n\nThen the line at The Copper Table for a hundred and twenty covers a night.\n\nQuiet.";
+  assert.deepEqual(numsOf(c, COOK), []);
+  const wrong = blank();
+  wrong.card_summary = "Dinner service for one hundred and fifty covers a night.";
+  assert.deepEqual(numsOf(wrong, COOK).map((r) => r.span), ["one hundred and fifty"]);
+});
+
+test("numberClaims: a year that isn't the résumé's is flagged ('Keeper since 1998'); the résumé's years pass", () => {
+  const c = blank();
+  c.badges[0].label = "Keeper Since 1998";
+  c.card_summary = "Named best new restaurant in a readers poll in 2020, and you opened in 2019.";
+  c.screenshot_line = "Dishwasher at 18, owner at 36.";
+  const got = numsOf(c, COOK + "\n- Named best new restaurant in a local magazine readers poll in 2020.");
+  assert.deepEqual(got.map((r) => [r.path, r.span]).sort(), [["badges.0.label", "Since 1998"], ["screenshot_line", "18"], ["screenshot_line", "36"]]);
+  assert.match(got.find((r) => r.path === "badges.0.label").why, /1998 is not a year on the résumé/);
+  assert.match(got.find((r) => r.span === "18").why, /no age/);
+});
+
+test("numberClaims: a span computed from the résumé's dates passes; one no pair of dates gives is flagged", () => {
+  const c = blank();
+  c.card_summary = "Eleven years from dishwasher to owner, and four years on grill and sauté before the sous job.";
+  c.season_stats[0].line = "7 seasons as owner, 40 seats"; // 2019 to now
+  c.screenshot_line = "Two decades in kitchens, and you still taste everything.";
+  const got = numsOf(c, COOK);
+  assert.deepEqual(got.map((r) => [r.path, r.span]), [["screenshot_line", "Two decades"]]);
+  assert.equal(got[0].kind, "duration");
+});
+
+test("numberClaims: the comp player's numbers and basketball stats in the comedy are left alone", () => {
+  const c = blank();
+  c.why_this_player = "Isiah Thomas won two titles and made 12 All-Star teams, the same way you run 120 covers a night.";
+  c.full_report = "Isiah Thomas averaged 19.2 points over 13 seasons. He was 6-foot-1 and won 2 rings.\n\nYou shoot 30 percent from three on the paperwork and grab 9 boards a night in the walk-in.\n\nQuiet.";
+  c.weaknesses[0] = "Hits 45 free throws a game when nobody is guarding the prep list";
+  assert.deepEqual(numsOf(c, COOK), []);
+  // The person's half of the same sentence is still read.
+  c.why_this_player = "Isiah Thomas won two titles, the same way you run 300 covers a night.";
+  assert.deepEqual(numsOf(c, COOK).map((r) => r.span), ["300"]);
+});
+
+test("numberClaims: OVR, the draft slot, the contract and the stat line are the engine's and pass", () => {
+  const c = blank();
+  c.ovr = 84; c.pot = 88;
+  c.contract = { ...c.contract, value: "$55M", years: "3" };
+  c.draft = { ...c.draft, pick: "46th overall (Round 2)" };
+  c.ovr_rationale = "An 84 now with room to 88, because the room is yours.";
+  c.contract.descriptor = "A three-year, $55M deal for the owner of the room";
+  c.draft.note = "The 46th pick, which is about where a dish pit start lands.";
+  c.card_summary = "Rated 84 overall and ranked like a sixth man.";
+  assert.deepEqual(numsOf(c, COOK), []);
+});
+
+test("numberClaims: Maurice B false positives stay passing (eight-editor desk, ~30 people, 20 reporters); a figure moved to another thing is flagged", () => {
+  const c = blank();
+  c.card_summary = "You ran an eight-editor desk at ESPN, thirty people all told.";
+  c.season_stats[0].line = "Eight-editor desk, ~30 people, 17 writers across 6 editors";
+  c.weaknesses[0] = "The 20 reporters on the desk heard about the restructure from the spreadsheet";
+  c.screenshot_line = "You took SNY from three people to twelve inside two months, and the Yankees share went 12% to 18%.";
+  c.ovr_rationale = "A 30-person desk and a team grown fourfold.";
+  assert.deepEqual(numsOf(c, ESPN), []);
+  const moved = blank();
+  moved.card_summary = "Your career runs across a dozen employers.";
+  assert.deepEqual(numsOf(moved, ESPN).map((r) => r.span), ["a dozen employers"]);
+});
+
+test("numberClaims: ordinal words, one/a, idioms and clock times are not counts", () => {
+  const c = blank();
+  c.card_summary = "Your first restaurant, second act, third kitchen: one room, a 24/7 job, home at 2 a.m.";
+  c.screenshot_line = "A two-way cook in the twenty-first century.";
+  assert.deepEqual(numsOf(c, COOK), []);
+});
+
+test("runClaimStage: an invented number rides the repair (whole field) and, if it survives, the backstop never pads", async () => {
+  const c = blank();
+  c.card_summary = "You ran a kitchen staff of 23 and still wrote the prep lists. Quiet start.";
+  const seen: Comp[] = [];
+  const st = await cc.runClaimStage(c, COOK, {}, async () => '{"facts":[]}', async (comp: Comp, items: Comp[]) => { seen.push(...items); return comp; });
+  const item = seen.find((it) => it.path === "card_summary");
+  assert.ok(item, "the number went to the repair");
+  assert.equal(item.text, c.card_summary); // the whole field
+  assert.match(item.notes.join(" "), /no 23/);
+  assert.equal(st.comp.card_summary, "Quiet start."); // the one sentence cut, nothing added
+  assert.deepEqual(st.filler, []);
+});

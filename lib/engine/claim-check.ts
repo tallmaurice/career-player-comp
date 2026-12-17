@@ -13,7 +13,7 @@ import type { Comp, QuizAnswers } from "@/lib/types";
 import { todayLine, careerSpanLine } from "./index";
 import { sentenceSpans, getAt, setAt, personPaths, prosePaths, inventedFacts, type RepairItem } from "./voice-checks";
 import { QUESTIONS } from "@/lib/types";
-import { durationClaims, answerClaims, fillerHits, roles } from "./claim-floors";
+import { durationClaims, answerClaims, numberClaims, fillerHits, roles } from "./claim-floors";
 
 export type ClaimKind = "count" | "duration" | "title" | "employer" | "superlative" | "life_event" | "contradicted";
 
@@ -577,6 +577,7 @@ function floors(comp: Comp, careerText: string, answers: Partial<QuizAnswers>, o
     ...orderClaims(comp, careerText).filter(inScope),
     ...durationClaims(comp, careerText, sents),
     ...answerClaims(comp, answers, sents),
+    ...numberClaims(comp, careerText, answers, sents),
   ];
 }
 
