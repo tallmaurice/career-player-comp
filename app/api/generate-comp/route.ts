@@ -96,9 +96,10 @@ const PER_IP_WINDOW = "1 h" as const;
 // spike passes. When this trips, the front end shows the branded "scouts are out"
 // page (sponsor + tip).
 // Tunable from Vercel (Settings -> Environment Variables -> DAILY_SPEND_CAP,
-// then Redeploy). Default 700 runs/day ~= $47/day at the observed ~6.7c/run.
+// then Redeploy). Default 425 runs/day ~= $47/day at ~11c/run: the old ~6.7c base
+// report plus the claim-check stage (median $0.043, round 5). Was 700 at 6.7c.
 // This paces the FREE tier; the $2 valve and sponsors are unlimited past it.
-const DAILY_SPEND_CAP = Number(process.env.DAILY_SPEND_CAP ?? 700);
+const DAILY_SPEND_CAP = Number(process.env.DAILY_SPEND_CAP ?? 425);
 
 // Free-room HOURS (ET): open 8am, close 8pm — a clean 12-hour window. Overnight = lowest-value free
 // distribution at the priciest per-run (cold cache); the $2 valve stays on

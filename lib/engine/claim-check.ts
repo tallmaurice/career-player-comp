@@ -299,7 +299,7 @@ const hitBy = (r: ClaimRecord, path: string, text: string) =>
  *  version is firm-flagged in every sentence, the screenshot line borrows the card summary's first sentence that
  *  carries no firm flag (written for this person and checked; the share text is never blank); any other field is
  *  left empty. Never a résumé bullet. */
-export function headlineKeep(path: string, versions: string[], records: ClaimRecord[], borrow?: { path: string; text: string }): { text: string; how: "trimmed" | "borrowed" | "empty"; from: number } {
+export function headlineKeep(path: string, versions: string[], records: ClaimRecord[], borrow?: { path: string; text: string; others?: string[] }): { text: string; how: "trimmed" | "borrowed" | "empty"; from: number; moved?: { start: number; end: number } } {
   // `from` is the index in `versions` as given (0 = newest), so the caller can name it.
   const idx = versions.map((v, i) => (typeof v === "string" && v.trim() && versions.indexOf(v) === i ? i : -1)).filter((i) => i >= 0);
   const clean = (p: string, v: string) => sentenceSpans(v).filter((sp) => !records.some((r) => firm(r) && hitBy(r, p, v.slice(sp.start, sp.end))));
@@ -309,8 +309,13 @@ export function headlineKeep(path: string, versions: string[], records: ClaimRec
     if (keep.length) return { text: keep.map((sp) => v.slice(sp.start, sp.end).trim()).join(" "), how: "trimmed", from: i };
   }
   if (borrow?.text.trim()) {
-    const first = clean(borrow.path, borrow.text)[0];
-    if (first) return { text: borrow.text.slice(first.start, first.end).trim(), how: "borrowed", from: -1 };
+    // The borrowed sentence is moved, not copied (12/17 evening: the cook's showed twice). So it must not already
+    // sit anywhere else on the page, and the source field must keep another sentence once it is gone; otherwise the
+    // next clean sentence is tried, and if none fits the field stays empty.
+    const spans = sentenceSpans(borrow.text);
+    const seen = new Set((borrow.others ?? []).flatMap((o) => sentenceSpans(o).map((sp) => norm(o.slice(sp.start, sp.end)))));
+    const pick = spans.length > 1 ? clean(borrow.path, borrow.text).find((sp) => !seen.has(norm(borrow.text.slice(sp.start, sp.end)))) : undefined;
+    if (pick) return { text: borrow.text.slice(pick.start, pick.end).trim(), how: "borrowed", from: -1, moved: { start: pick.start, end: pick.end } };
   }
   return { text: "", how: "empty", from: -1 };
 }
@@ -349,9 +354,20 @@ export function backstopClaims(comp: Comp, records: ClaimRecord[], careerText = 
     if (HEADLINE.test(e.path)) {
       // Round 5: a headline field is never handed a résumé bullet. Work from the whole field as it stood before
       // any cut (a two-sentence field loses its first sentence above before the second empties it).
+      const others: string[] = [];
+      const walk = (v: unknown, p: string) => {
+        if (typeof v === "string") { if (p !== "screenshot_line" && p !== "card_summary") others.push(v); }
+        else if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${p}.${i}`));
+        else if (v && typeof v === "object") for (const [k2, x] of Object.entries(v)) walk(x, p ? `${p}.${k2}` : k2);
+      };
+      if (e.path === "screenshot_line") walk(out, "");
       const k = headlineKeep(e.path, [String(getAt(comp, e.path) ?? ""), ...earlier.map((c) => String(getAt(c, e.path) ?? ""))], records,
-        e.path === "screenshot_line" ? { path: "card_summary", text: String(getAt(out, "card_summary") ?? "") } : undefined);
+        e.path === "screenshot_line" ? { path: "card_summary", text: String(getAt(out, "card_summary") ?? ""), others } : undefined);
       setAt(out, e.path, k.text);
+      if (k.moved) {
+        const cs = String(getAt(out, "card_summary") ?? "");
+        setAt(out, "card_summary", (cs.slice(0, k.moved.start) + cs.slice(k.moved.end)).replace(/\s{2,}/g, " ").trim());
+      }
       const ks = sentenceSpans(k.text).map((sp) => norm(k.text.slice(sp.start, sp.end)));
       for (let i = cut.length - 1; i >= 0; i--) {
         if (cut[i].path === e.path && ks.includes(norm(cut[i].text))) kept.push(...cut.splice(i, 1).map((c) => ({ ...c, why: `${c.why} (kept: one model read, no code floor)` })));

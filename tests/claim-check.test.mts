@@ -544,6 +544,29 @@ test("headline: a sentence three reads flag never ships, even when every version
   assert.equal(r2.comp.why_this_player, "");
 });
 
+test("headline: a borrowed screenshot sentence is moved, never shown twice; a duplicate elsewhere is skipped; nothing clean means empty (cook live 12/17)", () => {
+  const A = "Dishwasher at Luigi's to your own forty-seat room.";
+  const B = "You run the pass like a metronome.";
+  const draft = blank();
+  draft.screenshot_line = "Everyone sees a plan, and you improvise it.";
+  draft.card_summary = `${A} ${B}`;
+  const rec = [{ s: 1, path: "screenshot_line", sentence: draft.screenshot_line, claim: "x", span: "a plan", kind: "contradicted", ok: false, floor: true }];
+  // First sentence is moved out of the card, so it shows once.
+  const r1 = cc.backstopClaims(structuredClone(draft), rec, COOK);
+  assert.equal(r1.comp.screenshot_line, A);
+  assert.equal(r1.comp.card_summary, B);
+  // First sentence already used in another field: the next clean sentence is picked.
+  const d2 = { ...structuredClone(draft), ovr_rationale: A };
+  const r2 = cc.backstopClaims(d2, rec, COOK);
+  assert.equal(r2.comp.screenshot_line, B);
+  assert.equal(r2.comp.card_summary, A);
+  // Only one sentence in the card: borrowing would show it twice, so the field is empty.
+  const d3 = { ...structuredClone(draft), card_summary: A };
+  const r3 = cc.backstopClaims(d3, rec, COOK);
+  assert.equal(r3.comp.screenshot_line, "");
+  assert.equal(r3.comp.card_summary, A);
+});
+
 test("headline: a rewrite two reads reject goes back to the repair's version when that one is only softly flagged", () => {
   const draft = blank();
   draft.why_this_player = "Thomas ran Detroit the way you ran a dozen employers.";

@@ -103,3 +103,11 @@ test("REPAIR_MODEL switches the repair model (Haiku 5.5 thinks off with \"disabl
     delete process.env.REPAIR_MODEL;
   }
 });
+
+test("daily spend cap default keeps about $47 a day at the measured 11c a run (6.7c report plus $0.043 claim stage)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../app/api/generate-comp/route.ts", import.meta.url), "utf8");
+  const n = Number(/DAILY_SPEND_CAP \?\? (\d+)\)/.exec(src)?.[1]);
+  const dollars = n * (0.067 + 0.043);
+  assert.ok(dollars > 44 && dollars < 50, `cap ${n} runs = $${dollars.toFixed(2)}`);
+});
