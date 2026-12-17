@@ -114,6 +114,14 @@ function roleHits(text: string, rs: Role[]): Array<{ at: number; end: number; wo
   return out;
 }
 
+// A length measured from some other event, not a role-to-role span: "still open five years after you opened it",
+// "five years on", "two years later" (12/17 r5b: the cook's "five years after you opened it" was tied to dishwasher
+// to owner and a true rationale was cut).
+const RELATIVE = /^\s*(?:after|since|later|ago|on\b|into|old\b|in business|running|open\b)/i;
+// Words that make a length the time it took to reach the last role, so the first-role-to-now reading is out.
+const REACH_BEFORE = /\b(?:in|within|took|taking|after|inside)\s+(?:(?:just|only|under|over|about|nearly|almost|roughly)\s+)?$/i;
+const REACH_WORDS = /\b(?:climb\w*|rise|rose|risen|rising|promot\w*|worked (?:your|his|her|their) way|to get|to reach|to become|became|went|made it)\b/i;
+
 const aboutPerson = (comp: Comp, path: string, text: string) =>
   personPaths(comp).includes(path) || /\b(?:you|your|you've|you're|yours)\b/i.test(text);
 
@@ -147,20 +155,31 @@ export function durationClaims(comp: Comp, careerText: string, sents: ClaimSente
         if (!spans.length) continue;
         const lo = hits[i].at, hi = hits[j].end;
         const near = ds
+          .filter((d) => !RELATIVE.test(x.text.slice(d.end)))
           .map((d) => ({ d, gap: d.end <= lo ? lo - d.end : d.at >= hi ? d.at - hi : 0 }))
           .filter((z) => z.gap <= 70)
           .sort((p, q) => p.gap - q.gap)[0];
         if (!near || used.has(near.d)) continue;
         used.add(near.d);
-        if (spans.some((s) => fits(near.d, s.d, s.a.yearOnly || s.b.yearOnly))) {
+        // When the last role named is still held ("Owner, 2019 to present"), "Eighteen years of kitchens, from
+        // dishwasher to owner" is the first role to now, and true (12/17 r5b: the cook's right line was cut, and the
+        // repair swapped in "Eleven years" beside a stat line of 18). Not when the words say it took that long to get
+        // there ("dishwasher to owner in eighteen years", "eighteen years of climbing").
+        const reach = REACH_BEFORE.test(x.text.slice(Math.max(0, near.d.at - 25), near.d.at)) ||
+          REACH_WORDS.test(x.text.slice(Math.min(near.d.at, lo), Math.max(near.d.end, hi)));
+        const toNow = spans.filter((s) => s.b.end >= nowV - 0.01).map((s) => ({ ...s, d: nowV - s.a.start }));
+        if (spans.some((s) => fits(near.d, s.d, s.a.yearOnly || s.b.yearOnly)) || (!reach && toNow.some((s) => fits(near.d, s.d, s.a.yearOnly || s.b.yearOnly)))) {
           // The code has the dates; a model read that calls this span wrong is overruled (see runClaimStage).
           verified?.add(`${x.path}\u0000${near.d.raw.toLowerCase()}`);
           continue;
         }
         const s = spans.sort((p, q) => p.d - q.d)[0];
+        const yrs = (d: number, yo: boolean) => (yo ? `${Math.round(d)} years by the years given` : fmtYears(d));
+        const now1 = toNow.find((t) => t.a === s.a && t.b === s.b);
         out.push({
           s: x.s, path: x.path, sentence: x.text, claim: `${near.d.raw} for ${hits[i].word} to ${hits[j].word}`, kind: "duration", ok: false, span: near.d.raw,
-          why: `by the résumé's dates, ${s.a.text} (${s.a.startLabel}) to ${s.b.text} (${s.b.startLabel}) is ${s.a.yearOnly || s.b.yearOnly ? `${Math.round(s.d)} years by the years given` : fmtYears(s.d)}`,
+          why: `by the résumé's dates, ${s.a.text} (${s.a.startLabel}) to ${s.b.text} (${s.b.startLabel}) is ${yrs(s.d, s.a.yearOnly || s.b.yearOnly)}` +
+            (now1 ? `; the whole career, ${s.a.text} to now (still ${s.b.text}), is ${now1.a.yearOnly ? `${Math.floor(now1.d)} years by the years given` : fmtYears(now1.d)}, and a length beside the stat line should be that one` : ""),
         });
       }
     }

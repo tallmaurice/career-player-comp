@@ -61,7 +61,7 @@ HARD facts (check each one):
 - a behavior stated as plain fact that the résumé or answers CONTRADICT ("never managed anyone" when the résumé lists a team).
 - a quiz answer turned around or stretched: "says she loves the work" from "they think I love this, I'm just good at it"; "you say you run more than the tape shows" from "they think I run more than I do". Restating an answer faithfully is fine; reversing who said it or what it says is a hard error.
 - a figure reshaped: "an hour and a quarter" for a drop the résumé gives as 4.1 to 2.9 hours (1.2 hours); "a 90 percent decline" from "90% of the decline". Any figure that is not the résumé's figure is unsupported.
-- an order the dates contradict: a job "after" a degree it came before, a list joined by "then" in the wrong order.
+- an order the dates contradict: a job "after" a degree it came before, a list joined by "then" in the wrong order. A degree with no date counts as coming before the first job; a missing date is never a reason to flag an order.
 - "nobody else", "the only", "the first", "best in the building" said of the person as fact.
 - a word that adds a fact the résumé doesn't give: "part-time", "solo", "from scratch", "award-winning", "district-wide", "for the whole league".
 
@@ -287,7 +287,14 @@ export const HEADLINE = /^(?:screenshot_line|card_summary|ovr_rationale|front_of
 /** A flag strong enough to cut a headline sentence: a code floor found it or backs it, or at least two model
  *  reads agreed. One model read alone is soft (live 12/17: one Haiku vote cut "People see a plan in you; you
  *  say you're improvising", the cook's own answer, stated right). A record with no vote count (made by hand) is firm. */
-export const firm = (r: ClaimRecord) => !r.ok && (r.floor === true || r.votes === undefined || r.votes >= 2);
+export const firm = (r: ClaimRecord) => !r.ok && (r.floor === true || r.votes === undefined || (r.votes >= 2 && !undatedOrder(r)));
+
+/** A model flag whose only ground is that a degree carries no date ("degree date not given", "no graduation date
+ *  given, so order is unverifiable") is soft, however many reads agree: an undated degree reads as coming before
+ *  the first job (12/17 r5b: Maurice B's true Rutgers draft note shipped empty on two such reads). */
+const UNDATED = /\b(?:no|not|without)\b[^.;]{0,25}\bdates?\b|\bdates? (?:is |are |was )?not (?:given|listed|stated|shown)|\bundated\b|\bunverifiable\b/i;
+const DEGREE = /\b(?:degree|bachelor\w*|master\w*|diploma|graduat\w*|B\.?A\.?|B\.?S\.?|M\.?Ed\.?|MBA|college|universit\w*)\b/i;
+export const undatedOrder = (r: ClaimRecord) => !r.floor && UNDATED.test(r.why ?? "") && DEGREE.test(`${r.span ?? r.claim} ${r.why ?? ""}`);
 
 const hitBy = (r: ClaimRecord, path: string, text: string) =>
   !r.ok && r.path === path && (r.span ? norm(text).includes(norm(r.span)) : norm(text) === norm(r.sentence));
@@ -299,7 +306,7 @@ const hitBy = (r: ClaimRecord, path: string, text: string) =>
  *  version is firm-flagged in every sentence, the screenshot line borrows the card summary's first sentence that
  *  carries no firm flag (written for this person and checked; the share text is never blank); any other field is
  *  left empty. Never a résumé bullet. */
-export function headlineKeep(path: string, versions: string[], records: ClaimRecord[], borrow?: { path: string; text: string; others?: string[] }): { text: string; how: "trimmed" | "borrowed" | "empty"; from: number; moved?: { start: number; end: number } } {
+export function headlineKeep(path: string, versions: string[], records: ClaimRecord[], borrow?: { path: string; text: string; others?: string[] }): { text: string; how: "trimmed" | "borrowed" | "draft" | "empty"; from: number; moved?: { start: number; end: number } } {
   // `from` is the index in `versions` as given (0 = newest), so the caller can name it.
   const idx = versions.map((v, i) => (typeof v === "string" && v.trim() && versions.indexOf(v) === i ? i : -1)).filter((i) => i >= 0);
   const clean = (p: string, v: string) => sentenceSpans(v).filter((sp) => !records.some((r) => firm(r) && hitBy(r, p, v.slice(sp.start, sp.end))));
@@ -316,6 +323,20 @@ export function headlineKeep(path: string, versions: string[], records: ClaimRec
     const seen = new Set((borrow.others ?? []).flatMap((o) => sentenceSpans(o).map((sp) => norm(o.slice(sp.start, sp.end)))));
     const pick = spans.length > 1 ? clean(borrow.path, borrow.text).find((sp) => !seen.has(norm(borrow.text.slice(sp.start, sp.end)))) : undefined;
     if (pick) return { text: borrow.text.slice(pick.start, pick.end).trim(), how: "borrowed", from: -1, moved: { start: pick.start, end: pick.end } };
+  }
+  // A headline field never ships empty (12/17 r5c). Last resort: the draft's first sentence that no code floor
+  // flags, even if model reads did (r5b: "Fifteen years of steady climbing across six newsrooms", true, three
+  // reads). Not a sentence that carries a firm reversed-answer flag ("contradicted"): that's the r5a nurse line
+  // three reads caught, and a turned-around answer in a headline is worse than a thin field. Nothing left: empty.
+  const last = idx[idx.length - 1];
+  if (last !== undefined) {
+    const v = versions[last];
+    // Floors ran on the draft itself, so a floor record counts here only on the exact sentence it was made on (r5b:
+    // the repair's "Fifteen years ... to ESPN" floor flag matched the draft's true "Fifteen years ... six newsrooms"
+    // by its two-word span).
+    const floorOn = (r: ClaimRecord, t: string) => !r.ok && r.floor === true && r.path === path && norm(r.sentence) === norm(t);
+    const sp = sentenceSpans(v).find((x) => !records.some((r) => floorOn(r, v.slice(x.start, x.end)) || (firm(r) && r.kind === "contradicted" && hitBy(r, path, v.slice(x.start, x.end)))));
+    if (sp) return { text: v.slice(sp.start, sp.end).trim(), how: "draft", from: last };
   }
   return { text: "", how: "empty", from: -1 };
 }
@@ -370,9 +391,9 @@ export function backstopClaims(comp: Comp, records: ClaimRecord[], careerText = 
       }
       const ks = sentenceSpans(k.text).map((sp) => norm(k.text.slice(sp.start, sp.end)));
       for (let i = cut.length - 1; i >= 0; i--) {
-        if (cut[i].path === e.path && ks.includes(norm(cut[i].text))) kept.push(...cut.splice(i, 1).map((c) => ({ ...c, why: `${c.why} (kept: one model read, no code floor)` })));
+        if (cut[i].path === e.path && ks.includes(norm(cut[i].text))) kept.push(...cut.splice(i, 1).map((c) => ({ ...c, why: `${c.why} (kept: ${k.how === "draft" ? "model reads only, no code floor; a headline field never ships empty" : "one model read, no code floor"})` })));
       }
-      if (k.from > 0 || k.how !== "trimmed") kept.push({ path: e.path, text: k.text, why: k.how === "empty" ? "every version firm-flagged in every sentence; left empty" : k.how === "borrowed" ? "every version firm-flagged; borrowed the card summary's first clean sentence" : `went back to an earlier version (${k.from === 1 ? "the repair's" : "the draft's"})` });
+      if (k.from > 0 || k.how !== "trimmed") kept.push({ path: e.path, text: k.text, why: k.how === "empty" ? "every version flagged by a code floor or a reversed answer in every sentence; left empty" : k.how === "borrowed" ? "every version firm-flagged; borrowed the card summary's first clean sentence" : k.how === "draft" ? "every version firm-flagged; kept the draft's first sentence no code floor flags (model reads only)" : `went back to an earlier version (${k.from === 1 ? "the repair's" : "the draft's"})` });
       continue;
     }
     const badge = /^badges\.(\d+)\.(label|earned_by)$/.exec(e.path);

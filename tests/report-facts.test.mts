@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rootUrl } from "./setup.mts";
 
-const { fileNo, statusForOvr, careerYears, finalizeFacts } = await import(rootUrl("lib/engine/report-facts.ts"));
+const { fileNo, statusForOvr, careerYears, finalizeFacts, bareNumber } = await import(rootUrl("lib/engine/report-facts.ts"));
 const { findVoiceIssues, wrongCareerLength } = await import(rootUrl("lib/engine/voice-checks.ts"));
 const { careerSpanLine } = await import(rootUrl("lib/engine/index.ts"));
 
@@ -110,4 +110,14 @@ test("high school years are school, a job at a high school is a job", () => {
   assert.equal(careerYears("Editor, Daily News, 2015 - Present\nLincoln High School 2005 to 2009", NOW)?.years, 11);
   assert.equal(careerYears("English Teacher, Lincoln High School, 2010 - 2018\nEditor, Daily News, 2018 - Present", NOW)?.years, 16);
   assert.equal(careerYears("Head Coach, Lincoln High School, 2010 - 2018\nEditor, Daily News, 2018 - Present", NOW)?.years, 16);
+});
+
+test("finalizeFacts r5c: stat cells are bare numbers ('0 pivots' printed 'pivots 0 pivots' in r5b's cook report)", () => {
+  const out = finalizeFacts(comp({ stat_line: { seasons: "18", teams: "4", pivots: "0 pivots", contract_status: "Max Contract" } }), "", NOW) as { stat_line: Record<string, string> };
+  assert.equal(out.stat_line.pivots, "0");
+  assert.equal(bareNumber("1 employer"), "1");
+  assert.equal(bareNumber("19 years"), "19");
+  assert.equal(bareNumber("2"), "2");
+  assert.equal(bareNumber("none"), "none");
+  assert.equal(bareNumber("2 (media to software)"), "2 (media to software)");
 });

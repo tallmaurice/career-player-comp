@@ -402,7 +402,7 @@ const spansOf = (c: Comp, resume: string) => cc.claimSentences(c).length && (fl.
 test("durationClaims: 'dishwasher to owner in eighteen years' is checked against the two roles' start dates (2008 to 2019 is 11)", () => {
   const c = blank();
   c.card_summary = "Dishwasher to owner in eighteen years, one restaurant standing.";
-  c.badges[0].earned_by = "Nearly two decades from dishwasher to owner, all of it on the line.";
+  c.badges[0].earned_by = "Nearly two decades to climb from dishwasher to owner, all of it on the line.";
   c.ovr_rationale = "Eighteen years of climbing from dishwasher to owner of a restaurant.";
   const got = spansOf(c, COOK);
   assert.deepEqual(got.map((r: Comp) => [r.path, r.span]), [
@@ -822,4 +822,74 @@ test("runClaimStage: an invented number rides the repair (whole field) and, if i
   assert.match(item.notes.join(" "), /no 23/);
   assert.equal(st.comp.card_summary, "Quiet start."); // the one sentence cut, nothing added
   assert.deepEqual(st.filler, []);
+});
+
+// ---- Round 5c (12/17 night): the floors behind r5b's three empty headline fields ----
+test("durationClaims r5c: the cook's true lines from r5b pass; time-to-reach and the climb are still held to 2008 to 2019", () => {
+  const ok = blank();
+  // r5b repair RATIONALE (floor-flagged then), r5b draft CARD (floor-flagged, repaired to "Eleven years"), r5b rewrite RATIONALE.
+  ok.ovr_rationale = "Eighteen years of kitchens, from dishwasher to owner, and a Casa Ruiz still in business five years on make a mastery-and-durability résumé, the kind of steady ladder climb that earns a solid veteran number without any flash to inflate it.";
+  ok.card_summary = "Eighteen years up one ladder, dishwasher to owner, with every step earned in a kitchen.";
+  ok.full_report = "Dated lines put you in kitchens from 2008 on, dishwasher at Luigi's to owner at Casa Ruiz, with the restaurant still open five years after you opened it.";
+  ok.badges[0].earned_by = "Nearly two decades from dishwasher to owner, all of it on the line.";
+  ok.why_this_player = "Eleven years from dishwasher to owner, and you still run the pass.";
+  assert.deepEqual(spansOf(ok, COOK), []);
+  const bad = blank();
+  bad.card_summary = "Dishwasher to owner in eighteen years, one restaurant standing.";
+  bad.ovr_rationale = "It took eighteen years to get from dishwasher to owner.";
+  bad.full_report = "Fifteen years from dishwasher to owner, with the restaurant still open.";
+  const got = spansOf(bad, COOK);
+  assert.deepEqual(got.map((r: Comp) => r.path).sort(), ["card_summary", "full_report", "ovr_rationale"]);
+  // The note the repair reads names both lengths, so it doesn't swap in "Eleven years" as the career.
+  assert.match(got.find((r: Comp) => r.path === "card_summary").why, /2008.*2019.*11 years.*whole career.*to now.*18 years/);
+  // A role that ended keeps the old rule: Barstool to ESPN is 11, not 15 (r5b Maurice B repair, rightly flagged).
+  const cv = `${MAURICE}\n### Senior Deputy Editor | ESPN | Bristol, CT | March 2022 - April 2024`;
+  const m = blank();
+  m.ovr_rationale = "Fifteen years from Barstool Philadelphia to ESPN's NBA desk, plus a BET sports vertical built from zero, earns a solid accomplished band.";
+  assert.deepEqual(spansOf(m, cv).map((r: Comp) => r.span), ["Fifteen years"]);
+});
+
+test("firm r5c: a model flag whose only ground is an undated degree is soft, however many reads; other two-read flags stay firm", () => {
+  // The exact r5b records on Maurice B's draft note (draft, then the rewrite's re-check).
+  const draftRec = { s: 26, path: "draft.note", sentence: "Entered through a Rutgers journalism degree and a first stop at Barstool, a conventional start with no blue-chip signal, so the slot sits mid second round.", claim: "Entered through a Rutgers journalism degree and a first stop at Barstool", kind: "life_event", ok: false, span: "Entered through a Rutgers journalism degree and a first stop at Barstool", why: "résumé: Rutgers BA Journalism & Media Studies; first job Barstool Philadelphia (Feb 2011); degree date not given", votes: 2 };
+  const rwRec = { s: 26, path: "draft.note", sentence: "Barstool Philadelphia in February 2011, a site you launched and ran solo, after a Rutgers journalism degree: no blue-chip pedigree, just a first job where you owned the content, the audience and the social, which is why the slot lands mid second round.", claim: "after a Rutgers journalism degree", kind: "life_event", ok: false, span: "after a Rutgers journalism degree", why: "résumé: Education: Rutgers, Bachelor of Arts Journalism & Media Studies; no graduation date given, so order is unverifiable.", votes: 2 };
+  assert.equal(cc.firm(draftRec), false);
+  assert.equal(cc.firm(rwRec), false);
+  assert.equal(cc.firm({ ...rwRec, floor: true }), true);
+  assert.equal(cc.firm({ ...rwRec, why: "résumé: ESPN ended April 2024, BET began October 2024, a gap of about six months." }), true);
+  const c = blank();
+  c.draft.note = rwRec.sentence;
+  const k = cc.headlineKeep("draft.note", [rwRec.sentence, draftRec.sentence], [draftRec, rwRec]);
+  assert.deepEqual([k.how, k.from, k.text], ["trimmed", 0, rwRec.sentence]);
+});
+
+test("headline r5c: when every version is firm-flagged, the draft's first sentence no code floor flags ships (Maurice B RATIONALE r5b); a reversed answer never does", () => {
+  const draft = "Fifteen years of steady climbing across six newsrooms, then a 2025 rebuild from zero that moved SEO and sports verticals, earns a solid accomplished band with real range and a lot of proof, and the climb itself is the reason the gap stays small.";
+  const repair = "Fifteen years from Barstool Philadelphia to ESPN's NBA desk, plus a BET sports vertical built from zero, earns a solid accomplished band with real range and a lot of proof, and the Wembanyama beat in San Antonio is why the gap stays small.";
+  const now = "Barstool Philadelphia to an eight-editor ESPN desk leading all digital basketball coverage, plus a BET sports vertical you built from zero, earns an accomplished rating with real range and a lot of proof; the one-year gap between your 129M-pageview 2023 postseason and a 20% visit lift at BET keeps the floor high.";
+  const P = "ovr_rationale";
+  const recs = [
+    { s: 4, path: P, sentence: draft, claim: "x", span: "Fifteen years of steady climbing across six newsrooms", kind: "count", ok: false, votes: 3, why: "six newsrooms is not clearly supported as a count" },
+    { s: 4, path: P, sentence: draft, claim: "x", span: "a 2025 rebuild from zero that moved SEO and sports verticals", kind: "duration", ok: false, votes: 3 },
+    { s: 4, path: P, sentence: repair, claim: "x", span: "the Wembanyama beat in San Antonio is why the gap stays small", kind: "life_event", ok: false, votes: 2 },
+    { s: 4, path: P, sentence: repair, claim: "x", span: "Fifteen years", kind: "duration", ok: false, floor: true },
+    { s: 4, path: P, sentence: now, claim: "x", span: "the one-year gap between your 129M-pageview 2023 postseason", kind: "duration", ok: false, votes: 2 },
+  ];
+  // The repair's floor flag ("Fifteen years", rightly: ESPN ended, so 11) is tied to the sentence it was made on;
+  // the draft's sentence shares the two words but no floor fired on it.
+  const k1 = cc.headlineKeep(P, [now, repair, draft], recs);
+  assert.deepEqual([k1.how, k1.from, k1.text], ["draft", 2, draft]);
+  // A floor record made on the draft's own sentence does block it.
+  const k2 = cc.headlineKeep(P, [now, repair, draft], [...recs, { s: 4, path: P, sentence: draft, claim: "x", span: "Fifteen years", kind: "duration", ok: false, floor: true }]);
+  assert.equal(k2.how, "empty");
+  const recs2 = recs;
+  const c = blank();
+  c.ovr_rationale = now;
+  const r = cc.backstopClaims(c, recs2, MAURICE, [{ ...blank(), ovr_rationale: repair }, { ...blank(), ovr_rationale: draft }]);
+  assert.equal(r.comp.ovr_rationale, draft);
+  assert.match(r.kept.find((x: Comp) => x.path === P && x.text === draft).why, /draft's first sentence no code floor flags/);
+  // A firm reversed-answer flag is never the fallback; with nothing else the field stays empty.
+  const ans = "You tell people you have a plan, and somehow the 40-seat restaurant came from improvising.";
+  const k3 = cc.headlineKeep("screenshot_line", [ans], [{ s: 1, path: "screenshot_line", sentence: ans, claim: "x", span: "You tell people you have a plan", kind: "contradicted", ok: false, votes: 3 }]);
+  assert.equal(k3.how, "empty");
 });

@@ -160,6 +160,12 @@ export function fileNo(comp: Pick<Comp, "player_name" | "archetype_title" | "ovr
   return `${nyYear(now)}-${String(1000 + (h % 9000))}`;
 }
 
+/** "0 pivots" -> "0", "1 employer" -> "1", "19 years" -> "19". A value that doesn't start with a number stays. */
+export function bareNumber(v: string): string {
+  const m = /^\s*(\d+)\s*[A-Za-z][A-Za-z ]*$/.exec(String(v ?? ""));
+  return m ? m[1] : String(v ?? "").trim();
+}
+
 /** What the server fixes after the model and the copy desk are done: seasons
  *  (the one career length), STATUS (from OVR) and the file number. */
 export function finalizeFacts(comp: Comp, careerText: string, now: Date = new Date()): Comp {
@@ -185,7 +191,11 @@ export function finalizeFacts(comp: Comp, careerText: string, now: Date = new Da
     file_no: fileNo(comp, careerText, now),
     stat_line: {
       ...comp.stat_line,
-      ...(span ? { seasons: String(span.years) } : {}),
+      // The stat block's cells are numbers under their own labels; the model copies "0 pivots" and "1 employer"
+      // from the worked examples, which printed "pivots 0 pivots" in the audit text and in anything that reads the
+      // raw value (the page and the card PNG already show only the number).
+      ...(comp.stat_line ? { teams: bareNumber(comp.stat_line.teams), pivots: bareNumber(comp.stat_line.pivots) } : {}),
+      ...(span ? { seasons: String(span.years) } : comp.stat_line ? { seasons: bareNumber(comp.stat_line.seasons) } : {}),
       contract_status: statusForOvr(comp.ovr),
     },
   };
