@@ -581,6 +581,7 @@ test("numberClaims: an invented count about the person is flagged; the résumé'
   c.season_stats[0].line = "4 seasons on grill and sauté, 11 line swaps, fluent in two stations";
   c.strengths[0] = "Ran dinner service for 120 covers a night with a crew of 16"; // 9 + 7 on one line is 16
   c.badges[0].earned_by = "Opened a 40-seat room after saving for three years.";
+  c.season_stats[1].line = "Owner, kitchen staff of 9, front-of-house of 7, 40 seats"; // replay 12/17: was read as "7 seats"
   const got = numsOf(c, COOK);
   assert.deepEqual(got.map((r) => [r.path, r.span]), [["card_summary", "23"], ["season_stats.0.line", "11"]]);
   assert.equal(got[0].kind, "count");

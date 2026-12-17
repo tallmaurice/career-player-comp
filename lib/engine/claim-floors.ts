@@ -360,12 +360,15 @@ export function numberTokens(text: string): NumberToken[] {
 // What a count is of. A figure must stay attached to the same kind of thing the résumé attaches it to: the résumé's
 // "team from 3 to 12" does not support "a dozen employers".
 const CATS: Array<[string, RegExp]> = [
-  ["employers", /^(?:employers?|companies|company|outlets?|brands?|newsrooms?|organizations?|orgs?|jobs?|stops?|shops?|restaurants?|kitchens?|hospitals?|schools?|districts?|firms?|startups?|places|seats|mastheads?|addresses)$/],
+  ["employers", /^(?:employers?|companies|company|outlets?|brands?|newsrooms?|organizations?|orgs?|jobs?|stops?|shops?|restaurants?|kitchens?|hospitals?|schools?|districts?|firms?|startups?|places|mastheads?|addresses)$/],
   ["people", /^(?:people|persons?|staff(?:ers)?|writers?|editors?|reporters?|employees?|hires?|nurses?|cooks?|engineers?|managers?|reports|headcount|freelancers?|students?|teachers?|designers?|chefs?|members?|crew|team)$/],
   ["roles", /^(?:roles?|titles?|promotions?|positions?|rungs?)$/],
 ];
 const catOf = (words: string[]): Set<string> => new Set(CATS.filter(([, re]) => words.some((w) => re.test(w))).map(([c]) => c));
-const wordsAfter = (text: string, n: number) => (text.match(/[A-Za-z][A-Za-z'’]*/g) ?? []).slice(0, n).map((w) => w.toLowerCase().replace(/['’]s$/, ""));
+const wordsIn = (text: string) => (text.match(/[A-Za-z][A-Za-z'’]*/g) ?? []).map((w) => w.toLowerCase().replace(/['’]s$/, ""));
+// The words right after a figure, up to the next comma, semicolon or full stop ("front-of-house of 7, 40 seats": 7 has none).
+const wordsAfter = (text: string, n: number) => wordsIn(text.split(/[,;:.!?()]/)[0]).slice(0, n);
+const wordsBefore = (text: string, n: number) => wordsIn(text.split(/[,;:.!?()]/).pop() ?? "").slice(-n);
 
 type Occurrence = { value: number; cats: Set<string>; derived?: boolean; pct: boolean };
 
@@ -383,7 +386,7 @@ function supportedNumbers(careerText: string, answers: Partial<QuizAnswers>): { 
       else {
         values.push(t.value);
         literal.push(t.value);
-        occ.push({ value: t.value, pct: t.pct, cats: catOf([...wordsAfter(line.slice(0, t.at), 99).slice(-3), ...wordsAfter(line.slice(t.end), 4)]) });
+        occ.push({ value: t.value, pct: t.pct, cats: catOf([...wordsBefore(line.slice(0, t.at), 3), ...wordsAfter(line.slice(t.end), 4)]) });
       }
     }
     // "from 4.1 to 2.9 hours" supports "1.2 hours"; "from 3 to 12" supports "four times" and "nine".
