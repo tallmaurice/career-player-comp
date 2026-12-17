@@ -71,3 +71,36 @@ test("findVoiceIssues sends a wrong career length to the repair with the right n
 test("an employer whose name starts like a degree (Barstool) still counts toward the career", () => {
   assert.equal(careerYears("Head of Editorial, PressBox, 2026 - Present\nLead Blogger, Barstool Sports, February 2011 - May 2014", NOW).years, 15);
 });
+
+// 12/17/2026 live test: a 2013-to-now teacher came back "One year of tape" (seasons 1). The degree
+// filter dropped every line with "school" or "education", so both jobs were skipped.
+const TEACHER = `Jordan Okafor
+UX Designer, Brightpath Learning (education software), Chicago IL, 2023 to present
+- Designed the onboarding flow for a reading app used in about 200 schools.
+- Created a hands-on weather unit that the district adopted for all 8th-grade classes in 2019.
+UX Design Certificate, General Assembly, 2022
+Middle School Science Teacher, Roosevelt Middle School, Chicago IL, 2013 to 2022
+- Coached the robotics club, which went to the state tournament in 2018.
+Education
+M.Ed., DePaul University, 2013`;
+
+test("a teacher at a school: the job counts toward the career", () => {
+  assert.deepEqual(careerYears("Science Teacher, Lincoln Middle School, 2014 to 2022\nCurriculum Lead, Lincoln Middle School, 2022 to present", NOW), { first: 2014, last: 2026, years: 12 });
+  assert.equal(careerYears(TEACHER, NOW)?.years, 13);
+  assert.match(careerSpanLine(TEACHER, NOW), /YEARS OF EXPERIENCE: 13 \(thirteen\)/);
+});
+
+test("a job at an education company counts toward the career", () => {
+  assert.equal(careerYears("Account Executive, Acme Education, March 2016 - May 2020\nSales Lead, Brightpath Learning (education software), 2020 to present", NOW)?.years, 10);
+  assert.equal(careerYears("Director of Education, City Museum, 2012-2018\nCurator, City Museum, 2018 - Present", NOW)?.years, 14);
+});
+
+test("a real degree line is still skipped", () => {
+  // Degree years before the first job would stretch the career if they counted.
+  assert.equal(careerYears("Editor, Daily News, 2015 - Present\nB.A., Journalism, Rutgers University, 2005 - 2009", NOW)?.years, 11);
+  assert.equal(careerYears("Editor, Daily News, 2015 - Present\nM.Ed., DePaul University, 2008", NOW)?.years, 11);
+  assert.equal(careerYears("Editor, Daily News, 2015 - Present\nColumbia Journalism School, M.S., 2010", NOW)?.years, 11);
+  assert.equal(careerYears("Editor, Daily News, 2015 - Present\nLincoln High School, 2009", NOW)?.years, 11);
+  assert.equal(careerYears("Editor, Daily News, 2015 - Present\nHigh School Diploma, Lincoln High School, 2005 to 2009", NOW)?.years, 11);
+  assert.equal(careerYears("Editor, Daily News, 2015 - Present\nUX Design Certificate, General Assembly, 2012", NOW)?.years, 11);
+});

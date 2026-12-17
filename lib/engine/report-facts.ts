@@ -6,7 +6,20 @@ import type { Comp } from "@/lib/types";
 
 // A degree line. Every word needs a closing boundary: without it "b.a." matched
 // the start of "Barstool" and dropped 2011-2014 from the career (12/15/2026: 12 years, not 15).
-const EDU = /\b(?:education|universit(?:y|ies)|college|school|degree|b\.?a\.?|b\.?s\.?|m\.?b\.?a\.?|a\.?a\.?s\.?|bachelors?|masters?|ph\.?d\.?|diploma|certificat\w*)(?![a-z])/i;
+// "school" and "education" are not here (12/17/2026): they dropped "Science Teacher, Roosevelt
+// Middle School, 2013 to 2022" and "UX Designer, Brightpath Learning (education software)", and a
+// 13-year teacher came back with a 1-season career. They are weak words, below.
+const EDU = /\b(?:universit(?:y|ies)|college|degree|b\.?a\.?|b\.?s\.?|m\.?b\.?a\.?|a\.?a\.?s\.?|m\.(?:a|s|\s?ed)\.?|bachelors?|masters?|ph\.?d\.?|diploma|certificat\w*|graduated|gpa)(?![a-z])/i;
+// Words that name a school or an education company as often as a degree. A line with one of
+// them is a degree line only when it has no date range: "Lincoln High School, 2004" is skipped,
+// "Teacher, Lincoln Middle School, 2013 to 2022" is a job.
+const EDU_WEAK = /\b(?:schools?|education(?:al)?|academy|institute)(?![a-z])/i;
+const RANGE = /(?:19|20)\d\d\s*(?:-|–|—|to|through|until)\s*(?:[a-z]+\.?\s+)?(?:(?:19|20)\d\d|present|current|now)\b/i;
+
+/** A line about a degree, not a job: a degree word, or a school word with no date range. */
+export function isEducationLine(line: string): boolean {
+  return EDU.test(line) || (EDU_WEAK.test(line) && !RANGE.test(line));
+}
 
 function nyYear(now: Date): number {
   return Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric" }).format(now));
@@ -19,7 +32,7 @@ export function careerYears(careerText: string, now: Date = new Date()): { first
   let first = Infinity;
   let last = -Infinity;
   for (const line of careerText.split("\n")) {
-    if (EDU.test(line)) continue;
+    if (isEducationLine(line)) continue;
     const ys = [...line.matchAll(/\b(19[5-9]\d|20\d\d)\b/g)].map((m) => Number(m[1])).filter((y) => y <= year);
     if (/\b(present|current|now)\b/i.test(line)) ys.push(year);
     for (const y of ys) {
