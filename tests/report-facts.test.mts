@@ -104,3 +104,10 @@ test("a real degree line is still skipped", () => {
   assert.equal(careerYears("Editor, Daily News, 2015 - Present\nHigh School Diploma, Lincoln High School, 2005 to 2009", NOW)?.years, 11);
   assert.equal(careerYears("Editor, Daily News, 2015 - Present\nUX Design Certificate, General Assembly, 2012", NOW)?.years, 11);
 });
+
+test("high school years are school, a job at a high school is a job", () => {
+  assert.equal(careerYears("Editor, Daily News, 2015 - Present\nLincoln High School, 2005 - 2009", NOW)?.years, 11);
+  assert.equal(careerYears("Editor, Daily News, 2015 - Present\nLincoln High School 2005 to 2009", NOW)?.years, 11);
+  assert.equal(careerYears("English Teacher, Lincoln High School, 2010 - 2018\nEditor, Daily News, 2018 - Present", NOW)?.years, 16);
+  assert.equal(careerYears("Head Coach, Lincoln High School, 2010 - 2018\nEditor, Daily News, 2018 - Present", NOW)?.years, 16);
+});

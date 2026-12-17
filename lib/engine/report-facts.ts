@@ -17,8 +17,15 @@ const EDU_WEAK = /\b(?:schools?|education(?:al)?|academy|institute)(?![a-z])/i;
 const RANGE = /(?:19|20)\d\d\s*(?:-|–|—|to|through|until)\s*(?:[a-z]+\.?\s+)?(?:(?:19|20)\d\d|present|current|now)\b/i;
 
 /** A line about a degree, not a job: a degree word, or a school word with no date range. */
+// High school with years ("Lincoln High School, 2000 to 2004") is a student's line unless it
+// names a job there (12/17/2026): a range alone would stretch the career back four years.
+const HIGH_SCHOOL = /\bhigh school\b/i;
+const SCHOOL_JOB = /\b(?:teach(?:er|ing)|coach|principal|counselor|instructor|director|manager|coordinator|administrator|aide|librarian|dean|specialist|staff|nurse|chair|head of)\b/i;
+
 export function isEducationLine(line: string): boolean {
-  return EDU.test(line) || (EDU_WEAK.test(line) && !RANGE.test(line));
+  if (EDU.test(line)) return true;
+  if (HIGH_SCHOOL.test(line) && !SCHOOL_JOB.test(line)) return true;
+  return EDU_WEAK.test(line) && !RANGE.test(line);
 }
 
 function nyYear(now: Date): number {
