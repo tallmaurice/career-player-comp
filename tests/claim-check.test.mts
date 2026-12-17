@@ -597,6 +597,13 @@ test("numberClaims: a spelled-out figure matches the résumé's digits and the o
   const wrong = blank();
   wrong.card_summary = "Dinner service for one hundred and fifty covers a night.";
   assert.deepEqual(numsOf(wrong, COOK).map((r) => r.span), ["one hundred and fifty"]);
+  // Spelled decimals: "four point one" is 4.1, so "four point two" is not the résumé's figure.
+  const NURSE = "Director of Patient Operations, St. Brendan, 2021 to present\n- Cut the ED wait from 4.1 to 2.9 hours.";
+  const dec = blank();
+  dec.card_summary = "Four point one hours down to two point nine, and you call it teamwork.";
+  assert.deepEqual(numsOf(dec, NURSE), []);
+  dec.card_summary = "Four point two hours down to two point nine, and you call it teamwork.";
+  assert.deepEqual(numsOf(dec, NURSE).map((r) => r.span), ["Four point two"]);
 });
 
 test("numberClaims: a year that isn't the résumé's is flagged ('Keeper since 1998'); the résumé's years pass", () => {

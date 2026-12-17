@@ -338,14 +338,17 @@ export function numberTokens(text: string): NumberToken[] {
     const isYear = !m[2] && !unit && !m[5] && !m[1].includes(",") && v >= 1950 && v <= 2039;
     out.push({ at, end, raw: m[0], value: v, year: isYear && !m[3], decade: isYear && !!m[3], qual: QUALIFIER.test(text.slice(0, at)), pct: /^(?:%|percent)/i.test(unit) || /^\s*(?:%|percent(?:age points?)?\b)/i.test(after) });
   }
-  const SP = new RegExp(`\\b(${SPELLED})(?:\\s+(hundred|thousand|million|billion)(?!-)(?:\\s+(?:and\\s+)?(${SPELLED}))?)?\\b`, "gi");
+  const DIGITS = "zero|one|two|three|four|five|six|seven|eight|nine";
+  const SP = new RegExp(`\\b(${SPELLED}|one(?=\\s+point\\b)|zero(?=\\s+point\\b))(?:\\s+point\\s+(${DIGITS}))?(?:\\s+(hundred|thousand|million|billion)(?!-)(?:\\s+(?:and\\s+)?(${SPELLED}))?)?\\b`, "gi");
   for (const m of text.matchAll(SP)) {
     const at = m.index!, end = at + m[0].length;
     if (ORD_WORD.test(text.slice(end))) continue; // "twenty-first"
-    let v = spelledValue(m[1]);
+    let v = m[1].toLowerCase() === "zero" ? 0 : spelledValue(m[1]);
     if (!Number.isFinite(v)) continue;
+    // "four point one hours" is 4.1.
+    if (m[2]) v += ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"].indexOf(m[2].toLowerCase()) / 10;
     // "a million-pageview story" is one story; "three hundred and ten beds" is 310.
-    if (m[2]) v = v * SCALE[m[2].toLowerCase()] + (m[3] ? spelledValue(m[3]) || 0 : 0);
+    if (m[3]) v = v * SCALE[m[3].toLowerCase()] + (m[4] ? spelledValue(m[4]) || 0 : 0);
     out.push({ at, end, raw: m[0], value: v, year: false, decade: false, qual: QUALIFIER.test(text.slice(0, at)), pct: /^\s*(?:%|percent)/i.test(text.slice(end)) });
   }
   out.sort((a, b) => a.at - b.at);
