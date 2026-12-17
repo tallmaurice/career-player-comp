@@ -1,0 +1,393 @@
+{
+ "comp": {
+  "player_name": "Gary Payton",
+  "position_era": "Point Guard · 1990s-2000s",
+  "archetype_title": "Loud Engine, Quiet Ledger",
+  "ovr": 82,
+  "pot": 84,
+  "ovr_rationale": "The output across 895 episodes is hard to miss, the pattern reads like doing one thing right and staying with it, and the career is still early enough that the ceiling is a question rather than a verdict.",
+  "badges": [
+   {
+    "label": "Keeps Everyone Calm",
+    "category": "temperament",
+    "earned_by": "Keeping everyone calm at crunch time reads like the whole product, and you describe it as the win.",
+    "tier": "Gold"
+   },
+   {
+    "label": "Says They Think You Run More",
+    "category": "tendency",
+    "earned_by": "You say they think you run more than you do, which tells the scout you have already scouted yourself.",
+    "tier": "Gold"
+   },
+   {
+    "label": "Deep Lane, Narrow Door",
+    "category": "skill",
+    "earned_by": "One specific thing taken as far as it goes, with the rest of the job left to other people",
+    "tier": "Silver"
+   }
+  ],
+  "card_summary": "Ordained in 1963, on national air by 1968, and 895 episodes of one lane taken all the way down. The tape suggests you think you're running the whole offense, when you're running a single show.",
+  "screenshot_line": "You gave the world 895 episodes of one lane, gone deep, and the tape suggests you still wouldn't call that running the whole offense.",
+  "full_report": "Five years is a short tape, but the shape of it is unmistakable. The career is one lane, taken deep: a single thing done so consistently that the rest of the roster learned to defer to it. Gary Payton became a name by being loud about the one thing he did best and letting everyone around him hear it constantly. You are the quiet version of the same commitment, with the volume turned all the way down and the ownership turned all the way up.\n\nThe tape says steady, and steady is a real skill, but it's also the cover story. Keeping everyone calm is the crunch-time answer you gave, and it's a good job. It also means the room never gets a vote on how loud things get, which is a quiet kind of control that looks like patience from the outside. Payton's whole game was that nobody could ever mistake who was steering. Yours works better because nobody notices you're steering at all.\n\nThe gap between how you see your role and how the tape sees it is where the report gets fun. That is an excellent instrument. It is a one-host show, and a good one.",
+  "why_this_player": "Both built a career on one lane executed with total command, then built a public identity around controlling the room; Payton made the defense loud and you keep the room quiet, but the control is the same.",
+  "stat_line": {
+   "seasons": "5",
+   "teams": "1 employer",
+   "pivots": "0 pivots",
+   "contract_status": "Starter Deal"
+  },
+  "grades": {
+   "scoring": "C+",
+   "defense": "B",
+   "playmaking": "B-",
+   "culture": "A-"
+  },
+  "contract": {
+   "value": "$55M",
+   "years": "3",
+   "descriptor": "Fair starter deal for a steady operator who thinks they run the whole offense"
+  },
+  "draft": {
+   "pick": "41st overall (mid round 2)",
+   "note": "A ministry-trained start with nothing flashy on the page, and the show only reached national air five years after ordination, which puts the slot in the mid second round."
+  },
+  "season_stats": [
+   {
+    "year": "1963-1968",
+    "team": "Ministry To Broadcast",
+    "line": "Five seasons of steady output, one lane, zero wasted possessions"
+   }
+  ],
+  "strengths": [
+   "Calm that holds the room together",
+   "Deep command of one lane",
+   "Reliable, consistent output over time"
+  ],
+  "weaknesses": [
+   "Believes the offense runs through them more than it does",
+   "Keeps the volume down so nobody notices the control",
+   "Mistakes one perfected passage for the full score"
+  ],
+  "secondary_comp": "A little Sam Cassell in there too: the steady floor presence who is clearly running the room and clearly enjoying knowing it.",
+  "front_office_fit": "A contender that needs a calm, unflappable voice on the bench and an owner who believes the team already runs on their quiet leadership.",
+  "comp_tone": "Warm opening, then a dry line that stings on the drive home.",
+  "file_no": "2026-7842"
+ },
+ "audit": {
+  "draft": {
+   "player_name": "Gary Payton",
+   "position_era": "Point Guard · 1990s-2000s",
+   "archetype_title": "Loud Engine, Quiet Ledger",
+   "ovr": 82,
+   "pot": 84,
+   "ovr_rationale": "Five years of unmistakable output, a steady pattern of doing one thing right and staying with it, and a career that's still early enough that the ceiling is a question rather than a verdict.",
+   "badges": [
+    {
+     "label": "Keeps The Room Level",
+     "category": "temperament",
+     "earned_by": "Your whole profile is built around calm as the product, and you describe it as the win",
+     "tier": "Gold"
+    },
+    {
+     "label": "Thinks The Count Is Higher",
+     "category": "tendency",
+     "earned_by": "You believe you run more than the record shows, which is the most reliable self-report in the building",
+     "tier": "Gold"
+    },
+    {
+     "label": "Deep Lane, Narrow Door",
+     "category": "skill",
+     "earned_by": "One specific thing taken as far as it goes, with the rest of the job left to other people",
+     "tier": "Silver"
+    }
+   ],
+   "card_summary": "Five years on the Neighborhood, one lane taken all the way down, and a steady hand that reads as the whole show. You think you're running the offense; the tape says you're running the one play you've practiced.",
+   "screenshot_line": "You think you're running the whole offense, and you're running the one set you drew up in 1963 and never once let anybody else touch.",
+   "full_report": "Five years is a short tape, but the shape of it is unmistakable. The career is one lane, taken deep: a single thing done so consistently that the rest of the roster learned to defer to it. Gary Payton built a Hall of Fame name by being loud about the one thing he did best and letting everyone around him hear it constantly. You are the quiet version of the same commitment, with the volume turned all the way down and the ownership turned all the way up.\n\nThe tape says steady, and steady is a real skill, but it's also the cover story. Keeping everyone calm is the job you describe as the win, and it's a good job. It also means the room never gets a vote on how loud things get, which is a quiet kind of control that looks like patience from the outside. Payton's whole game was that nobody could ever mistake who was steering. Yours works better because nobody notices you're steering at all.\n\nThe self-image gap is where the report gets fun. You believe you run more than you do, and the sincerity is the thing that makes it funny. You are not a conductor of the whole orchestra; you are the person who learned one passage perfectly and now plays it while telling everyone the score is yours. That is an excellent instrument. It is not the whole ensemble, and the stage lights are already on someone else.",
+   "why_this_player": "Both built a career on one lane executed with total command, then built a public identity around controlling the room; Payton made the defense loud and you keep the room quiet, but the control is the same.",
+   "stat_line": {
+    "seasons": "5",
+    "teams": "1 employer",
+    "pivots": "0 pivots",
+    "contract_status": "Mid-Level"
+   },
+   "grades": {
+    "scoring": "C+",
+    "defense": "B",
+    "playmaking": "B-",
+    "culture": "A-"
+   },
+   "contract": {
+    "value": "$55M",
+    "years": "3",
+    "descriptor": "Fair starter deal for a steady operator who thinks they run the whole offense"
+   },
+   "draft": {
+    "pick": "41st overall (Round 2)",
+    "note": "A ministry-trained start with no blue-chip signal on the page, and the first real role came slowly, which puts the slot in the mid second round."
+   },
+   "season_stats": [
+    {
+     "year": "1963-1968",
+     "team": "Ministry To Broadcast",
+     "line": "Five seasons of steady output, one lane, zero wasted possessions"
+    }
+   ],
+   "strengths": [
+    "Calm that holds the room together",
+    "Deep command of one lane",
+    "Reliable, consistent output over time"
+   ],
+   "weaknesses": [
+    "Believes the offense runs through them more than it does",
+    "Keeps the volume down so nobody notices the control",
+    "Mistakes one perfected passage for the full score"
+   ],
+   "secondary_comp": "Shades of Sam Cassell too: the steady floor presence who is clearly running the room and clearly enjoying knowing it.",
+   "front_office_fit": "A contender that needs a calm, unflappable voice on the bench and an owner who believes the team already runs on their quiet leadership.",
+   "comp_tone": "Warm opening, then a dry cut you feel on the drive home."
+  },
+  "stage": {
+   "claims": [
+    {
+     "s": 1,
+     "path": "screenshot_line",
+     "sentence": "You think you're running the whole offense, and you're running the one set you drew up in 1963 and never once let anybody else touch.",
+     "claim": "one set you drew up in 1963 and never once let anybody else touch",
+     "kind": "contradicted",
+     "ok": false,
+     "span": "one set you drew up in 1963 and never once let anybody else touch",
+     "why": "résumé: Ordained a Presbyterian minister in 1963; nothing on who else touched his work",
+     "votes": 3
+    },
+    {
+     "s": 2,
+     "path": "card_summary",
+     "sentence": "Five years on the Neighborhood, one lane taken all the way down, and a steady hand that reads as the whole show.",
+     "claim": "Five years on the Neighborhood",
+     "kind": "duration",
+     "ok": false,
+     "span": "Five years on the Neighborhood",
+     "why": "résumé: Show began airing nationally in 1968; career spans 1963 to 1968, five years",
+     "votes": 2
+    },
+    {
+     "s": 3,
+     "path": "card_summary",
+     "sentence": "You think you're running the offense; the tape says you're running the one play you've practiced.",
+     "claim": "the one play you've practiced",
+     "kind": "contradicted",
+     "ok": false,
+     "span": "the one play you've practiced",
+     "why": "résumé: Quiz: 'They think I run more than I do' and 'One lane, gone deep' are restated; no 'one play' stated",
+     "votes": 2
+    },
+    {
+     "s": 3,
+     "path": "card_summary",
+     "sentence": "You think you're running the offense; the tape says you're running the one play you've practiced.",
+     "claim": "You think you're running the offense",
+     "kind": "contradicted",
+     "ok": false,
+     "span": "You think you're running the offense",
+     "why": "résumé: Quiz: 'They think I run more than I do' is a reversal of who thinks what",
+     "votes": 2
+    },
+    {
+     "s": 4,
+     "path": "ovr_rationale",
+     "sentence": "Five years of unmistakable output, a steady pattern of doing one thing right and staying with it, and a career that's still early enough that the ceiling is a question rather than a verdict.",
+     "claim": "Five years of unmistakable output",
+     "kind": "superlative",
+     "ok": false,
+     "span": "Five years of unmistakable output",
+     "why": "résumé: Career is five years, but 'unmistakable output' is a ranking-style claim not in the résumé",
+     "votes": 1
+    },
+    {
+     "s": 8,
+     "path": "badges.0.earned_by",
+     "sentence": "Your whole profile is built around calm as the product, and you describe it as the win",
+     "claim": "Your whole profile is built around calm",
+     "kind": "superlative",
+     "ok": false,
+     "span": "Your whole profile is built around calm",
+     "why": "résumé: Quiz 'Keeps everyone calm' supports calm; 'whole profile' overstates it",
+     "votes": 1
+    },
+    {
+     "s": 10,
+     "path": "badges.1.earned_by",
+     "sentence": "You believe you run more than the record shows, which is the most reliable self-report in the building",
+     "claim": "the most reliable self-report in the building",
+     "kind": "superlative",
+     "ok": false,
+     "span": "the most reliable self-report in the building",
+     "why": "résumé: Superlative with no résumé or quiz basis",
+     "votes": 1
+    },
+    {
+     "s": 21,
+     "path": "draft.note",
+     "sentence": "A ministry-trained start with no blue-chip signal on the page, and the first real role came slowly, which puts the slot in the mid second round.",
+     "claim": "the first real role came slowly",
+     "kind": "life_event",
+     "ok": false,
+     "span": "the first real role came slowly",
+     "why": "résumé: Ordained 1963; show began nationally 1968, so the first real role came after ordination, not slowly.",
+     "votes": 3
+    },
+    {
+     "s": 24,
+     "path": "full_report",
+     "sentence": "Gary Payton built a Hall of Fame name by being loud about the one thing he did best and letting everyone around him hear it constantly.",
+     "claim": "built a Hall of Fame name",
+     "kind": "superlative",
+     "ok": false,
+     "span": "built a Hall of Fame name",
+     "why": "résumé: Résumé gives no Hall of Fame or fame-related award.",
+     "votes": 1
+    },
+    {
+     "s": 32,
+     "path": "full_report",
+     "sentence": "You believe you run more than you do, and the sincerity is the thing that makes it funny.",
+     "claim": "You believe you run more than you do",
+     "kind": "contradicted",
+     "ok": false,
+     "span": "You believe you run more than you do",
+     "why": "résumé: Quiz: 'they think I run more than I do' (a claim about others' view, not the person's own belief); their answer (self-image gap) is \"They think I run more than I do\"",
+     "votes": 3
+    },
+    {
+     "s": 35,
+     "path": "full_report",
+     "sentence": "It is not the whole ensemble, and the stage lights are already on someone else.",
+     "claim": "the stage lights are already on someone else",
+     "kind": "life_event",
+     "ok": false,
+     "span": "the stage lights are already on someone else",
+     "why": "résumé: nothing",
+     "votes": 1
+    },
+    {
+     "s": 27,
+     "path": "full_report",
+     "sentence": "Keeping everyone calm is the job you describe as the win, and it's a good job.",
+     "claim": "Keeping everyone calm is the job you describe as the win",
+     "kind": "contradicted",
+     "ok": false,
+     "span": "Keeping everyone calm is the job you describe as the win",
+     "why": "résumé: Quiz: crunch time 'Keeps everyone calm'; ten years out 'Still here, still steady, that's the win'. Calm is the crunch-time answer; the win is steadiness, not calm.",
+     "votes": 2
+    }
+   ],
+   "verify": [
+    {
+     "s": 1,
+     "path": "screenshot_line",
+     "sentence": "You think you're running the whole offense, and the tape suggests you're running the one set you drew up back in 1963.",
+     "claim": "running the one set you drew up back in 1963",
+     "kind": "life_event",
+     "ok": false,
+     "span": "running the one set you drew up back in 1963",
+     "why": "résumé: Ordained a Presbyterian minister in 1963; show began 1968.",
+     "votes": 2
+    },
+    {
+     "s": 32,
+     "path": "full_report",
+     "sentence": "You say they think you run more than you do, and the way you say it is the funny part.",
+     "claim": "You say they think you run more than you do",
+     "kind": "contradicted",
+     "ok": false,
+     "span": "You say they think you run more than you do",
+     "why": "résumé: Quiz: 'They think I run more than I do'.",
+     "votes": 1
+    },
+    {
+     "s": 33,
+     "path": "full_report",
+     "sentence": "You are the person who learned one passage perfectly and now plays it while telling everyone the score is yours.",
+     "claim": "learned one passage perfectly and now plays it while telling everyone the score is yours",
+     "kind": "contradicted",
+     "ok": false,
+     "span": "learned one passage perfectly and now plays it while telling everyone the score is yours",
+     "why": "résumé: Quiz: 'One lane, gone deep'; nothing on telling people the score is theirs.",
+     "votes": 2
+    }
+   ],
+   "rewrite": {
+    "units": [
+     {
+      "id": "1",
+      "path": "screenshot_line",
+      "text": "You think you're running the whole offense, and the tape suggests you're running the one set you drew up back in 1963.",
+      "problems": [
+       "\"You think you're running the whole offense, and the tape suggests you're running the one set you drew up back in 1963.\": running the one set you drew up back in 1963"
+      ]
+     }
+    ],
+    "applied": [
+     "1"
+    ],
+    "rejected": {},
+    "rewrites": {
+     "1": "You gave the world 895 episodes of one lane, gone deep, and the tape suggests you still wouldn't call that running the whole offense."
+    },
+    "verify": []
+   },
+   "cut": [
+    {
+     "path": "full_report",
+     "text": "You say they think you run more than you do, and the way you say it is the funny part.",
+     "why": "You say they think you run more than you do"
+    },
+    {
+     "path": "full_report",
+     "text": "You are the person who learned one passage perfectly and now plays it while telling everyone the score is yours.",
+     "why": "learned one passage perfectly and now plays it while telling everyone the score is yours"
+    }
+   ],
+   "filler": [],
+   "checkOk": true,
+   "calls": 16,
+   "ms": {
+    "check": 2428,
+    "repair": 4433,
+    "verify": 2594,
+    "rewrite": 2088
+   }
+  },
+  "claimUsage": {
+   "in": 35871,
+   "out": 5207
+  },
+  "repairUsage": {
+   "in": 4099,
+   "out": 567,
+   "called": true
+  },
+  "rewriteUsage": {
+   "in": 1127,
+   "out": 52,
+   "called": true
+  }
+ },
+ "_meta": {
+  "slug": "fred-rogers",
+  "title": "Fred Rogers, host of Mister Rogers' Neighborhood",
+  "resume": "Host of Mister Rogers' Neighborhood. The show began airing nationally in 1968 and ran for 895 episodes. Ordained a Presbyterian minister in 1963.",
+  "answers": {
+   "q1": "I got really good at one specific thing",
+   "q2": "Mostly solo",
+   "q3": "Keeps everyone calm",
+   "q4": "One lane, gone deep",
+   "q5": "Try to coach them up",
+   "q6": "They think I run more than I do",
+   "q7": "Still here, still steady, that's the win",
+   "q8": "The craft itself"
+  },
+  "seconds": 19.5
+ }
+}

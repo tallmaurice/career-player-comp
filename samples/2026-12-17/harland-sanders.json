@@ -1,0 +1,560 @@
+{
+ "comp": {
+  "player_name": "Dave DeBusschere",
+  "position_era": "Forward / 1960s-1970s",
+  "archetype_title": "Built The Shop Himself",
+  "ovr": 84,
+  "pot": 88,
+  "ovr_rationale": "A career that took in steam engine stoking, a chicken concept and a sale at 65 reads as a run of reinventions, not a single peak, so it lands in the accomplished-leader band with ceiling still visible.",
+  "badges": [
+   {
+    "label": "Franchising In Earnest",
+    "category": "skill",
+    "earned_by": "Decided to begin franchising the chicken concept in earnest, and the scout's read is that the idea was yours to grow",
+    "tier": "Gold"
+   },
+   {
+    "label": "Stoker To Franchiser",
+    "category": "temperament",
+    "earned_by": "Stoked steam engines, then franchised a chicken concept, then sold out at 65",
+    "tier": "Silver"
+   },
+   {
+    "label": "Blames The Interstate",
+    "category": "tendency",
+    "earned_by": "Sold the business and pinned the decline on a highway project rather than on the thing he could still control",
+    "tier": "Gold"
+   }
+  ],
+  "card_summary": "Stoked a steam engine, then began franchising a chicken concept.",
+  "screenshot_line": "You sold the chicken concept at 65 and blamed the interstate, so the one thing you'll name is the road.",
+  "full_report": "Steam engine stoker to franchise founder is the kind of climb that only happens if you refuse to sit still. Most people treat the early jobs as a waiting room. You treated them as a training ground for the thing you were actually going to build, and DeBusschere ran the same play: a restless two-way forward who turned the second act into running something of his own. A steam engine and a chicken concept in the same life is the rhyme. The chicken concept was your coaching chair and franchising was your front office.\n\nThe interesting part is the sale. You decided to franchise the chicken concept in earnest, then sold it at 65 because a road changed the traffic patterns. That is a real business loss and it doesn't belong to you, but the way you tell it is a bit of a tell. You made the bold bet on franchising, and when the environment moved against it, the story became the environment. Someone who has tested themselves across a steam engine, a chicken concept and a sale should be able to say a clean sentence about what the franchise could have done differently. Instead the interstate gets the blame, and you get to keep the clean record.\n\nThat works, and it's why people back you. The catch is that the proof you were chasing was the same fire that makes you hard to tell your next move to.",
+  "why_this_player": "Both were restless two-way operators who held a legitimate second career on the same floor, took the big job before the age or the résumé said they should, and ended up owning a summit that a single outside force could still reshape.",
+  "stat_line": {
+   "seasons": "0",
+   "teams": "3 employers",
+   "pivots": "2 pivots",
+   "contract_status": "Max Contract"
+  },
+  "grades": {
+   "scoring": "B",
+   "defense": "C+",
+   "playmaking": "A-",
+   "culture": "B"
+  },
+  "contract": {
+   "value": "$90M",
+   "years": "4",
+   "descriptor": "Accomplished-leader deal for a founder who keeps reinventing the job"
+  },
+  "draft": {
+   "pick": "44th overall (mid round 2)",
+   "note": "Steam engine stoker among the early jobs, so the résumé carries no pedigree signal at the top, which slots you in the second round."
+  },
+  "season_stats": [
+   {
+    "year": "Early Years",
+    "team": "Steam Engine",
+    "line": "Steam engine stoker among a number of early jobs"
+   },
+   {
+    "year": "Mid Years",
+    "team": "Restaurant",
+    "line": "Early jobs, then a chicken concept with franchising on the mind"
+   },
+   {
+    "year": "Franchise Era",
+    "team": "Chicken Concept",
+    "line": "Began franchising the chicken concept in earnest"
+   },
+   {
+    "year": "Age 65",
+    "team": "Sale",
+    "line": "Sold after the interstate cut the traffic"
+   }
+  ],
+  "strengths": [
+   "Makes bold bets and sees them through",
+   "Reinvents when the old role runs out"
+  ],
+  "weaknesses": [
+   "Blames external forces when a bet collapses",
+   "Sells the vision before the proof arrives"
+  ],
+  "secondary_comp": "Shades of Rashard Lewis too: a long climb that ended in a payout the early version of him never expected.",
+  "front_office_fit": "A rebuilding franchise that wants a founder who will run the whole operation personally and will explain the losses with a highway map.",
+  "comp_tone": "Warm about the grind, then a sharp needle on the blame.",
+  "file_no": "2026-4849"
+ },
+ "audit": {
+  "draft": {
+   "player_name": "Dave DeBusschere",
+   "position_era": "Forward / 1960s-1970s",
+   "archetype_title": "Built The Shop Himself",
+   "ovr": 84,
+   "pot": 88,
+   "ovr_rationale": "A career that started with shoveling coal on a steam engine and ended with a sale of a business he built from scratch is a self-made chain of reinventions, not a single peak, so it lands in the accomplished-leader band with ceiling still visible.",
+   "badges": [
+    {
+     "label": "Franchise Builder From Scratch",
+     "category": "skill",
+     "earned_by": "Took a chicken concept from one location into franchising because he wanted to build something that was his",
+     "tier": "Gold"
+    },
+    {
+     "label": "Two Reinventions, One Sale",
+     "category": "temperament",
+     "earned_by": "Moved from manual labor through restaurant ownership to a franchise operator, then sold out at 65",
+     "tier": "Silver"
+    },
+    {
+     "label": "Blames The Interstate",
+     "category": "tendency",
+     "earned_by": "Sold the business and pinned the decline on a highway project rather than on the thing he could still control",
+     "tier": "Gold"
+    }
+   ],
+   "card_summary": "Stoked a steam engine, then built a chicken empire from one kitchen. He sold it at 65 and blamed the highway, which is the most honest thing about a man who never let a bad break go unnamed.",
+   "screenshot_line": "You sold the chicken empire at 65 and blamed the interstate, which is the only construction project you've ever been willing to point at.",
+   "full_report": "Steam engine stoker to franchise founder is the kind of climb that only happens if you refuse to sit still. Most people treat the early jobs as a waiting room. You treated them as a training ground for the thing you were actually going to build, and DeBusschere ran the same play: a restless two-way forward who kept accepting bigger jobs than anyone his age should have been trusted with, then turned the second act into running something of his own. Two careers in the same body is the rhyme. Your restaurant was your coaching chair and your franchise was your front office, and the move up was always the plan.\n\nThe interesting part is the sale. Built the whole thing from one location, took it national, and then sold it at 65 because a road changed the traffic patterns. That is a real business loss and it doesn't belong to you, but the way you tell it is a bit of a tell. You have a long history of making the bold roster bet, and when the environment moves against a bet you made, the story becomes the environment. A man who has tested himself across two careers should be able to say a clean sentence about what the franchise could have done differently. Instead the interstate gets the blame, and you get to keep the clean record.\n\nYou say you're proving the doubters wrong and that's visible in every stop: you sell the vision before the proof arrives, then make the proof arrive. That works, and it's why people back you. The catch is that the proof you were chasing was the same fire that makes you hard to tell your next move to. You say what you want to your face and fast, and you move before anyone can slow you down, which is how a self-built empire ends up sold in a single clean motion.",
+   "why_this_player": "Both were restless two-way operators who held a legitimate second career on the same floor, took the big job before the age or the résumé said they should, and ended up owning a summit that a single outside force could still reshape.",
+   "stat_line": {
+    "seasons": "0",
+    "teams": "3 employers",
+    "pivots": "2 pivots",
+    "contract_status": "Mid-Level"
+   },
+   "grades": {
+    "scoring": "B",
+    "defense": "C+",
+    "playmaking": "A-",
+    "culture": "B"
+   },
+   "contract": {
+    "value": "$90M",
+    "years": "4",
+    "descriptor": "Accomplished-leader deal for a founder who keeps reinventing his own role"
+   },
+   "draft": {
+    "pick": "44th overall (Round 2)",
+    "note": "Entered as a steam engine stoker, a modest conventional start with no pedigree signal, so mid second round."
+   },
+   "season_stats": [
+    {
+     "year": "Early Years",
+     "team": "Steam Engine",
+     "line": "Shoveled coal, built the stamina, kept showing up"
+    },
+    {
+     "year": "Mid Years",
+     "team": "Restaurant",
+     "line": "One location, then the first real expansion idea"
+    },
+    {
+     "year": "Franchise Era",
+     "team": "Chicken Concept",
+     "line": "Franchised nationally, built the empire from scratch"
+    },
+    {
+     "year": "Age 65",
+     "team": "Sale",
+     "line": "Sold after the interstate cut the traffic"
+    }
+   ],
+   "strengths": [
+    "Builds businesses from nothing",
+    "Makes bold bets and sees them through",
+    "Reinvents when the old role runs out"
+   ],
+   "weaknesses": [
+    "Blames external forces when a bet collapses",
+    "Sells the vision before the proof arrives"
+   ],
+   "secondary_comp": "Shades of Rashard Lewis too: a long climb that ended in a payout the early version of him never expected.",
+   "front_office_fit": "A rebuilding franchise that wants a founder who will run the whole operation personally and will explain the losses with a highway map.",
+   "comp_tone": "Warm about the grind, then a sharp needle on the blame."
+  },
+  "stage": {
+   "claims": [
+    {
+     "s": 1,
+     "path": "screenshot_line",
+     "sentence": "You sold the chicken empire at 65 and blamed the interstate, which is the only construction project you've ever been willing to point at.",
+     "claim": "the only construction project you've ever been willing to point at",
+     "kind": "superlative",
+     "ok": false,
+     "span": "the only construction project you've ever been willing to point at",
+     "why": "résumé: Sold business after new Interstate 75 reduced customer traffic; no other projects listed",
+     "votes": 3
+    },
+    {
+     "s": 2,
+     "path": "card_summary",
+     "sentence": "Stoked a steam engine, then built a chicken empire from one kitchen.",
+     "claim": "built a chicken empire from one kitchen",
+     "kind": "life_event",
+     "ok": false,
+     "span": "built a chicken empire from one kitchen",
+     "why": "résumé: Franchising chicken concept, began franchising in earnest; 'one kitchen' and 'empire' not stated",
+     "votes": 3
+    },
+    {
+     "s": 4,
+     "path": "ovr_rationale",
+     "sentence": "A career that started with shoveling coal on a steam engine and ended with a sale of a business he built from scratch is a self-made chain of reinventions, not a single peak, so it lands in the accomplished-leader band with ceiling still visible.",
+     "claim": "a sale of a business he built from scratch",
+     "kind": "life_event",
+     "ok": false,
+     "span": "a sale of a business he built from scratch",
+     "why": "résumé: Business was a chicken concept he began franchising; 'built from scratch' not stated",
+     "votes": 3
+    },
+    {
+     "s": 8,
+     "path": "badges.0.earned_by",
+     "sentence": "Took a chicken concept from one location into franchising because he wanted to build something that was his",
+     "claim": "Took a chicken concept from one location",
+     "kind": "count",
+     "ok": false,
+     "span": "Took a chicken concept from one location",
+     "why": "résumé: Chicken concept; 'one location' not stated",
+     "votes": 3
+    },
+    {
+     "s": 8,
+     "path": "badges.0.earned_by",
+     "sentence": "Took a chicken concept from one location into franchising because he wanted to build something that was his",
+     "claim": "because he wanted to build something that was his",
+     "kind": "contradicted",
+     "ok": false,
+     "span": "because he wanted to build something that was his",
+     "why": "résumé: Nothing on his motive",
+     "votes": 3
+    },
+    {
+     "s": 3,
+     "path": "card_summary",
+     "sentence": "He sold it at 65 and blamed the highway, which is the most honest thing about a man who never let a bad break go unnamed.",
+     "claim": "never let a bad break go unnamed",
+     "kind": "superlative",
+     "ok": false,
+     "span": "never let a bad break go unnamed",
+     "why": "résumé: Nothing about how he handled other bad breaks.",
+     "votes": 2
+    },
+    {
+     "s": 8,
+     "path": "badges.0.earned_by",
+     "sentence": "Took a chicken concept from one location into franchising because he wanted to build something that was his",
+     "claim": "from one location into franchising",
+     "kind": "life_event",
+     "ok": false,
+     "span": "from one location into franchising",
+     "why": "résumé: Résumé says he began franchising the concept; 'one location' not stated.",
+     "votes": 3
+    },
+    {
+     "s": 10,
+     "path": "badges.1.earned_by",
+     "sentence": "Moved from manual labor through restaurant ownership to a franchise operator, then sold out at 65",
+     "claim": "Moved from manual labor through restaurant ownership to a franchise operator",
+     "kind": "title",
+     "ok": false,
+     "span": "Moved from manual labor through restaurant ownership to a franchise operator",
+     "why": "résumé: Résumé lists steam stoker, chicken concept franchising, sale; 'restaurant ownership' and 'franchise operator' roles only loosely implied.",
+     "votes": 2
+    },
+    {
+     "s": 13,
+     "path": "strengths.0",
+     "sentence": "Builds businesses from nothing",
+     "claim": "Builds businesses from nothing",
+     "kind": "superlative",
+     "ok": false,
+     "span": "Builds businesses from nothing",
+     "why": "résumé: Quiz says 'built it from nothing'; résumé gives no such build-from-nothing record.",
+     "votes": 1
+    },
+    {
+     "s": 4,
+     "path": "ovr_rationale",
+     "sentence": "A career that started with shoveling coal on a steam engine and ended with a sale of a business he built from scratch is a self-made chain of reinventions, not a single peak, so it lands in the accomplished-leader band with ceiling still visible.",
+     "claim": "A career that started with shoveling coal on a steam engine",
+     "kind": "life_event",
+     "ok": false,
+     "span": "A career that started with shoveling coal on a steam engine",
+     "why": "résumé: Résumé says steam engine stoker among early jobs; 'shoveling coal' and 'started with' not stated.",
+     "votes": 3
+    },
+    {
+     "s": 20,
+     "path": "season_stats.2.line",
+     "sentence": "Franchised nationally, built the empire from scratch",
+     "claim": "Franchised nationally, built the empire from scratch",
+     "kind": "superlative",
+     "ok": false,
+     "span": "Franchised nationally, built the empire from scratch",
+     "why": "résumé: Decided to begin franchising the chicken concept; no national scale or 'from scratch' stated",
+     "votes": 3
+    },
+    {
+     "s": 19,
+     "path": "season_stats.1.line",
+     "sentence": "One location, then the first real expansion idea",
+     "claim": "One location, then the first real expansion idea",
+     "kind": "life_event",
+     "ok": false,
+     "span": "One location, then the first real expansion idea",
+     "why": "résumé: No count of locations or order of expansion ideas stated",
+     "votes": 3
+    },
+    {
+     "s": 18,
+     "path": "season_stats.0.line",
+     "sentence": "Shoveled coal, built the stamina, kept showing up",
+     "claim": "Shoveled coal",
+     "kind": "life_event",
+     "ok": false,
+     "span": "Shoveled coal",
+     "why": "résumé: Held a number of early jobs including steam engine stoker",
+     "votes": 2
+    },
+    {
+     "s": 23,
+     "path": "draft.note",
+     "sentence": "Entered as a steam engine stoker, a modest conventional start with no pedigree signal, so mid second round.",
+     "claim": "Entered as a steam engine stoker",
+     "kind": "life_event",
+     "ok": false,
+     "span": "Entered as a steam engine stoker",
+     "why": "résumé: Steam engine stoker listed among early jobs, not as first entry",
+     "votes": 1
+    },
+    {
+     "s": 26,
+     "path": "full_report",
+     "sentence": "You treated them as a training ground for the thing you were actually going to build, and DeBusschere ran the same play: a restless two-way forward who kept accepting bigger jobs than anyone his age should have been trusted with, then turned the second act into running something of his own.",
+     "claim": "kept accepting bigger jobs than anyone his age should have been trusted with",
+     "kind": "contradicted",
+     "ok": false,
+     "span": "kept accepting bigger jobs than anyone his age should have been trusted with",
+     "why": "résumé: Nothing on accepting bigger jobs or on being trusted at a young age",
+     "votes": 1
+    },
+    {
+     "s": 28,
+     "path": "full_report",
+     "sentence": "Your restaurant was your coaching chair and your franchise was your front office, and the move up was always the plan.",
+     "claim": "the move up was always the plan",
+     "kind": "superlative",
+     "ok": false,
+     "span": "the move up was always the plan",
+     "why": "résumé: nothing",
+     "votes": 3
+    },
+    {
+     "s": 28,
+     "path": "full_report",
+     "sentence": "Your restaurant was your coaching chair and your franchise was your front office, and the move up was always the plan.",
+     "claim": "Your restaurant was your coaching chair and your franchise was your front office",
+     "kind": "title",
+     "ok": false,
+     "span": "Your restaurant was your coaching chair and your franchise was your front office",
+     "why": "résumé: Résumé describes a chicken concept business and franchising; no coaching or front office roles given.",
+     "votes": 3
+    },
+    {
+     "s": 30,
+     "path": "full_report",
+     "sentence": "Built the whole thing from one location, took it national, and then sold it at 65 because a road changed the traffic patterns.",
+     "claim": "Built the whole thing from one location",
+     "kind": "life_event",
+     "ok": false,
+     "span": "Built the whole thing from one location",
+     "why": "résumé: Quiz says 'built it from nothing'; résumé never states one location.",
+     "votes": 3
+    },
+    {
+     "s": 30,
+     "path": "full_report",
+     "sentence": "Built the whole thing from one location, took it national, and then sold it at 65 because a road changed the traffic patterns.",
+     "claim": "took it national",
+     "kind": "life_event",
+     "ok": false,
+     "span": "took it national",
+     "why": "résumé: Résumé says he decided to begin franchising in earnest; national reach not stated.",
+     "votes": 3
+    },
+    {
+     "s": 32,
+     "path": "full_report",
+     "sentence": "You have a long history of making the bold roster bet, and when the environment moves against a bet you made, the story becomes the environment.",
+     "claim": "You have a long history of making the bold roster bet",
+     "kind": "contradicted",
+     "ok": false,
+     "span": "You have a long history of making the bold roster bet",
+     "why": "résumé: Résumé lists early jobs and one chicken concept; no long history of bold bets stated.",
+     "votes": 3
+    },
+    {
+     "s": 38,
+     "path": "full_report",
+     "sentence": "You say what you want to your face and fast, and you move before anyone can slow you down, which is how a self-built empire ends up sold in a single clean motion.",
+     "claim": "a self-built empire ends up sold in a single clean motion",
+     "kind": "life_event",
+     "ok": false,
+     "span": "a self-built empire ends up sold in a single clean motion",
+     "why": "résumé: Quiz says 'built it from nothing'; 'empire' and 'single clean motion' not stated.",
+     "votes": 3
+    },
+    {
+     "s": 27,
+     "path": "full_report",
+     "sentence": "Two careers in the same body is the rhyme.",
+     "claim": "Two careers in the same body",
+     "kind": "count",
+     "ok": false,
+     "span": "Two careers in the same body",
+     "why": "résumé: Résumé gives a chicken business and early jobs; career count not stated.",
+     "votes": 1
+    },
+    {
+     "s": 35,
+     "path": "full_report",
+     "sentence": "You say you're proving the doubters wrong and that's visible in every stop: you sell the vision before the proof arrives, then make the proof arrive.",
+     "claim": "visible in every stop",
+     "kind": "count",
+     "ok": false,
+     "span": "visible in every stop",
+     "why": "résumé: Resume lists no stops; only one business and a sale",
+     "votes": 2
+    },
+    {
+     "s": 35,
+     "path": "full_report",
+     "sentence": "You say you're proving the doubters wrong and that's visible in every stop: you sell the vision before the proof arrives, then make the proof arrive.",
+     "claim": "you sell the vision before the proof arrives",
+     "kind": "contradicted",
+     "ok": false,
+     "span": "you sell the vision before the proof arrives",
+     "why": "résumé: Resume gives no account of selling a vision before proof",
+     "votes": 2
+    },
+    {
+     "s": 38,
+     "path": "full_report",
+     "sentence": "You say what you want to your face and fast, and you move before anyone can slow you down, which is how a self-built empire ends up sold in a single clean motion.",
+     "claim": "which is how a self-built empire ends up sold",
+     "kind": "superlative",
+     "ok": false,
+     "span": "which is how a self-built empire ends up sold",
+     "why": "résumé: Resume gives no self-built empire; it describes a chicken concept business sold at 65",
+     "votes": 3
+    }
+   ],
+   "verify": [
+    {
+     "s": 13,
+     "path": "strengths.0",
+     "sentence": "Starts the chicken business and takes it to franchising",
+     "claim": "Starts the chicken business and takes it to franchising",
+     "kind": "life_event",
+     "ok": false,
+     "span": "Starts the chicken business and takes it to franchising",
+     "why": "résumé: Decided to begin franchising the chicken concept; no mention of starting the business.",
+     "votes": 3
+    },
+    {
+     "s": 3,
+     "path": "card_summary",
+     "sentence": "You sold it at 65 and blamed the highway, which makes you the rare founder who names the culprit with a route number.",
+     "claim": "the rare founder who names the culprit with a route number",
+     "kind": "superlative",
+     "ok": false,
+     "span": "the rare founder who names the culprit with a route number",
+     "why": "résumé: Interstate 75 is named; 'rare founder' is a superlative about others, not stated fact.",
+     "votes": 2
+    },
+    {
+     "s": 38,
+     "path": "full_report",
+     "sentence": "You say what you want to your face and fast, and you move before anyone can slow you down, so a franchised chicken concept gets sold at 65 in one clean motion.",
+     "claim": "a franchised chicken concept gets sold at 65 in one clean motion",
+     "kind": "life_event",
+     "ok": false,
+     "span": "a franchised chicken concept gets sold at 65 in one clean motion",
+     "why": "résumé: Résumé: sold at 65 after the interstate; 'one clean motion' is not stated.",
+     "votes": 2
+    }
+   ],
+   "rewrite": {
+    "units": [],
+    "applied": [],
+    "rejected": {},
+    "rewrites": {},
+    "verify": []
+   },
+   "cut": [
+    {
+     "path": "full_report",
+     "text": "You say you're proving the doubters wrong, and the tape suggests you sell the vision before the proof arrives, then make the proof arrive.",
+     "why": "you sell the vision before the proof arrives"
+    },
+    {
+     "path": "strengths.0",
+     "text": "Starts the chicken business and takes it to franchising",
+     "why": "Starts the chicken business and takes it to franchising"
+    },
+    {
+     "path": "card_summary",
+     "text": "You sold it at 65 and blamed the highway, which makes you the rare founder who names the culprit with a route number.",
+     "why": "the rare founder who names the culprit with a route number"
+    },
+    {
+     "path": "full_report",
+     "text": "You say what you want to your face and fast, and you move before anyone can slow you down, so a franchised chicken concept gets sold at 65 in one clean motion.",
+     "why": "a franchised chicken concept gets sold at 65 in one clean motion"
+    }
+   ],
+   "filler": [],
+   "checkOk": true,
+   "calls": 12,
+   "ms": {
+    "check": 3605,
+    "repair": 7049,
+    "verify": 3307,
+    "rewrite": 1
+   }
+  },
+  "claimUsage": {
+   "in": 30390,
+   "out": 8336
+  },
+  "repairUsage": {
+   "in": 7600,
+   "out": 907,
+   "called": true
+  },
+  "rewriteUsage": {
+   "in": 0,
+   "out": 0,
+   "called": false
+  }
+ },
+ "_meta": {
+  "slug": "harland-sanders",
+  "title": "Harland Sanders, founder of KFC",
+  "resume": "Held a number of jobs early in life, including steam engine stoker. Decided to begin franchising his chicken concept in earnest. Sold the business at age 65 after the new Interstate 75 reduced customer traffic.",
+  "answers": {
+   "q1": "I built it from nothing",
+   "q2": "With a small crew I led",
+   "q3": "Takes the last shot",
+   "q4": "A couple of full reinventions",
+   "q5": "Say it to their face, fast",
+   "q6": "They underestimate me until they need me",
+   "q7": "Out on my own, built something mine",
+   "q8": "Proving the doubters wrong"
+  },
+  "seconds": 25.1
+ }
+}

@@ -1,0 +1,573 @@
+{
+ "comp": {
+  "player_name": "Dave DeBusschere",
+  "position_era": "Forward / 1960s-1970s",
+  "archetype_title": "Restless Empire Builder",
+  "ovr": 84,
+  "pot": 88,
+  "ovr_rationale": "A chicken concept franchised in earnest, then sold at 65 after a new interstate reduced customer traffic, is a builder's career with a couple of full reinventions, and the bottom line stays honest about the one thing outside your control.",
+  "badges": [
+   {
+    "label": "Franchised The Chicken",
+    "category": "skill",
+    "earned_by": "Decided to begin franchising a chicken concept in earnest",
+    "tier": "Gold"
+   },
+   {
+    "label": "Gets Credit For More",
+    "category": "tendency",
+    "earned_by": "The quiz answer reads 'They think I run more than I do,' and the scouting read is that a steam engine stoker who franchised a chicken concept in earnest has already run plenty",
+    "tier": "Silver"
+   },
+   {
+    "label": "Stoker To Franchisor",
+    "category": "temperament",
+    "earned_by": "Stoker, then chicken, then franchisor: the career reads like a series of lanes, none of them the one where you get passed the ball",
+    "tier": "Gold"
+   }
+  ],
+  "card_summary": "A steam engine stoker who became a chicken franchisor, then sold the business at 65 after the new Interstate 75 reduced customer traffic.",
+  "screenshot_line": "You franchised a chicken concept, then Interstate 75 took the customers, and people still think you run more than you do.",
+  "full_report": "The early jobs are the first thing on the tape, and they tell you what you already knew: stoking a steam engine is shoveling fuel for someone else's momentum, and you spent years learning to be the one feeding the fire instead. Dave DeBusschere did the same in a different sport, refusing to stay in one lane. You are a restless builder by the same logic, and your résumé shows a number of jobs early in life before the chicken franchise.\n\nThe chicken concept is the real build. DeBusschere took on adult responsibility years before anyone his age was trusted with it. Your version is quieter but the same reflex: a small crew, a plan, and the habit of walking in and deciding the thing will be yours.\n\nThen comes the sale at 65, after the new interstate cut your traffic. The highway was outside your control, and nobody who owns a business can stop a road from being built. Still, your own quiz answer admits people think you run more than you do, and a franchisor who sold up when a highway thinned the traffic can afford the modesty. A franchisor who sold the business when the new interstate pulled the customers past it is describing the whole machine better than anyone who claims to be driving it.",
+  "why_this_player": "You also say people think you run more than you do, which is a funny thing to claim about someone who took the last shot.",
+  "stat_line": {
+   "seasons": "Lifetime",
+   "teams": "Several (franchise, counter and stoker stops)",
+   "pivots": "3 career-direction changes",
+   "contract_status": "Max Contract"
+  },
+  "grades": {
+   "scoring": "C",
+   "defense": "B",
+   "playmaking": "B-",
+   "culture": "B"
+  },
+  "contract": {
+   "value": "$40M",
+   "years": "3",
+   "descriptor": "Max-contract money for a builder who sold at 65 after the new Interstate 75 reduced customer traffic"
+  },
+  "draft": {
+   "pick": "47th overall (mid round 2)",
+   "note": "Entered through early jobs like steam engine stoker, so it sits in the middle of the second round; the chicken franchise is what lifted the career above that starting slot."
+  },
+  "season_stats": [
+   {
+    "year": "Early Years",
+    "team": "Steam Engine",
+    "line": "Worked as a steam engine stoker among the early jobs"
+   },
+   {
+    "year": "Franchise Years",
+    "team": "Chicken Concept",
+    "line": "Decided to franchise the chicken concept in earnest"
+   },
+   {
+    "year": "Final Stretch",
+    "team": "Sold at 65",
+    "line": "Exited the business when the interstate rerouted the traffic"
+   }
+  ],
+  "strengths": [
+   "Takes a chicken concept and franchises it in earnest",
+   "Can lead a small crew and keep it moving",
+   "Stays on the move, doesn't sit in a lane for long"
+  ],
+  "weaknesses": [
+   "Describes running more than the record shows",
+   "Built the thing to own, then let a road decide when it ended",
+   "Restless enough that the next build was always already in mind"
+  ],
+  "secondary_comp": "Shades of Steve Kerr too: a role player who became a larger architect and kept believing the bigger role was already his.",
+  "front_office_fit": "A franchise group that needs a builder to stand up a concept in new markets and has no use for someone to hold a line.",
+  "comp_tone": "Respectful about the build, then a long look at the interstate that ended it.",
+  "file_no": "2026-5684"
+ },
+ "audit": {
+  "draft": {
+   "player_name": "Dave DeBusschere",
+   "position_era": "Forward / 1960s-1970s",
+   "archetype_title": "Restless Empire Builder",
+   "ovr": 84,
+   "pot": 88,
+   "ovr_rationale": "A chicken concept franchised in earnest, then sold at 65 when a highway rerouted the customers, is a builder's career that reinvented itself at least twice, and the bottom line stays honest about the one thing outside your control.",
+   "badges": [
+    {
+     "label": "Built It From Nothing",
+     "category": "skill",
+     "earned_by": "Took a single chicken concept and turned it into a franchise rather than leaving it a counter in one town",
+     "tier": "Gold"
+    },
+    {
+     "label": "Runs More Than You Think",
+     "category": "tendency",
+     "earned_by": "You tell people you run the whole operation, but the record shows a small crew you led and a business you were ready to hand off",
+     "tier": "Silver"
+    },
+    {
+     "label": "Takes The Last Shot",
+     "category": "temperament",
+     "earned_by": "Stoker, then chicken, then franchisor: you never stayed in a lane long enough to be the one who gets passed the ball",
+     "tier": "Gold"
+    }
+   ],
+   "card_summary": "A steam-engine stoker who became a franchise founder, then sold the business at 65 when a new highway drained the traffic. You built something from nothing, and you still describe yourself as running more of it than the record shows.",
+   "screenshot_line": "You built a chicken empire, then a highway took the customers, and you still describe yourself as running more than you actually ran.",
+   "full_report": "The early jobs are the first thing on the tape, and they tell you what you already knew: stoking a steam engine is shoveling fuel for someone else's momentum, and you spent years learning to be the one feeding the fire instead. Dave DeBusschere did the same in a different sport, playing basketball and pitching in the majors at once because he couldn't stand one lane. You are a restless builder by the same logic, and your résumé is a list of places you got bored enough to start over.\n\nThe chicken concept is the real build. Franchising it in earnest meant you stopped being the cook and started being the person who decides what a counter looks like in a town that has never heard of it. DeBusschere ended up running a rival league as commissioner and taking adult responsibility years before anyone his age was trusted with it. Your version is quieter but the same reflex: a small crew, a plan, and the habit of walking in and deciding the thing will be yours.\n\nThen comes the sale at 65, after the new interstate cut your traffic. The highway was outside your control, and nobody who owns a business can stop a road from being built. Still, you describe yourself as running more of the operation than the record supports, which is the part worth saying out loud. A man who sold a franchise because the customers drove past is not describing the whole machine when he claims to have been driving it.",
+   "why_this_player": "DeBusschere treated basketball as one lane of a larger operational ambition and kept building afterward, the same way you treated a steam engine and a chicken counter as stations on a route to something you could own, and both of you describe the bigger role than the record grants.",
+   "stat_line": {
+    "seasons": "Lifetime",
+    "teams": "Several (franchise, counter and stoker stops)",
+    "pivots": "3 career-direction changes",
+    "contract_status": "Veteran Minimum"
+   },
+   "grades": {
+    "scoring": "C",
+    "defense": "B",
+    "playmaking": "B-",
+    "culture": "B"
+   },
+   "contract": {
+    "value": "$40M",
+    "years": "3",
+    "descriptor": "Fair starter deal for a builder who sold before the market turned"
+   },
+   "draft": {
+    "pick": "47th overall (Round 2)",
+    "note": "Entered through the steam engine and a conventional first job with no pedigree signal, so it sits in the middle of the second round; the self-built franchise is what lifted the career above that starting slot."
+   },
+   "season_stats": [
+    {
+     "year": "Early Years",
+     "team": "Steam Engine",
+     "line": "Stoked the boiler, fed the furnace, learned who held the power"
+    },
+    {
+     "year": "Franchise Years",
+     "team": "Chicken Concept",
+     "line": "Built the franchise from one counter into a multi-location name"
+    },
+    {
+     "year": "Final Stretch",
+     "team": "Sold at 65",
+     "line": "Exited the business when the interstate rerouted the traffic"
+    }
+   ],
+   "strengths": [
+    "Builds a concept into a franchise from nothing",
+    "Can lead a small crew and keep it moving",
+    "Stays on the move, doesn't sit in a lane for long"
+   ],
+   "weaknesses": [
+    "Describes running more than the record shows",
+    "Built the thing to own, then let a road decide when it ended",
+    "Restless enough that the next build was always already in mind"
+   ],
+   "secondary_comp": "Shades of Steve Kerr too: a role player who became a larger architect and kept believing the bigger role was already his.",
+   "front_office_fit": "A franchise group that needs a builder to stand up a concept in new markets and will not ask him to hold a line for three seasons.",
+   "comp_tone": "Respectful about the build, then a raised eyebrow at the claim."
+  },
+  "stage": {
+   "claims": [
+    {
+     "s": 1,
+     "path": "screenshot_line",
+     "sentence": "You built a chicken empire, then a highway took the customers, and you still describe yourself as running more than you actually ran.",
+     "claim": "You built a chicken empire",
+     "kind": "superlative",
+     "ok": false,
+     "span": "You built a chicken empire",
+     "why": "résumé: Franchised a chicken concept in earnest; 'empire' is an overstatement of one concept",
+     "votes": 3
+    },
+    {
+     "s": 1,
+     "path": "screenshot_line",
+     "sentence": "You built a chicken empire, then a highway took the customers, and you still describe yourself as running more than you actually ran.",
+     "claim": "you still describe yourself as running more than you actually ran",
+     "kind": "contradicted",
+     "ok": false,
+     "span": "you still describe yourself as running more than you actually ran",
+     "why": "résumé: Quiz says they think people think they run more than they do; that's a reversal of the answer",
+     "votes": 3
+    },
+    {
+     "s": 3,
+     "path": "card_summary",
+     "sentence": "You built something from nothing, and you still describe yourself as running more of it than the record shows.",
+     "claim": "you still describe yourself as running more of it than the record shows",
+     "kind": "contradicted",
+     "ok": false,
+     "span": "you still describe yourself as running more of it than the record shows",
+     "why": "résumé: Quiz says others think they run more than they do; reversed here",
+     "votes": 3
+    },
+    {
+     "s": 10,
+     "path": "badges.1.earned_by",
+     "sentence": "You tell people you run the whole operation, but the record shows a small crew you led and a business you were ready to hand off",
+     "claim": "a business you were ready to hand off",
+     "kind": "life_event",
+     "ok": false,
+     "span": "a business you were ready to hand off",
+     "why": "résumé: Nothing on being ready to hand off; the résumé says the business was sold",
+     "votes": 2
+    },
+    {
+     "s": 12,
+     "path": "badges.2.earned_by",
+     "sentence": "Stoker, then chicken, then franchisor: you never stayed in a lane long enough to be the one who gets passed the ball",
+     "claim": "you never stayed in a lane long enough",
+     "kind": "superlative",
+     "ok": false,
+     "span": "you never stayed in a lane long enough",
+     "why": "résumé: Stoker, then chicken franchise, then sale; 'never' is a generalization about three jobs",
+     "votes": 1
+    },
+    {
+     "s": 10,
+     "path": "badges.1.earned_by",
+     "sentence": "You tell people you run the whole operation, but the record shows a small crew you led and a business you were ready to hand off",
+     "claim": "You tell people you run the whole operation",
+     "kind": "contradicted",
+     "ok": false,
+     "span": "You tell people you run the whole operation",
+     "why": "résumé: Quiz: 'They think I run more than I do'; no quote saying he claims to run the whole operation",
+     "votes": 2
+    },
+    {
+     "s": 4,
+     "path": "ovr_rationale",
+     "sentence": "A chicken concept franchised in earnest, then sold at 65 when a highway rerouted the customers, is a builder's career that reinvented itself at least twice, and the bottom line stays honest about the one thing outside your control.",
+     "claim": "reinvented itself at least twice",
+     "kind": "count",
+     "ok": false,
+     "span": "reinvented itself at least twice",
+     "why": "résumé: Quiz: 'A couple of full reinventions' - roughly two, 'at least' stretches it",
+     "votes": 1
+    },
+    {
+     "s": 6,
+     "path": "front_office_fit",
+     "sentence": "A franchise group that needs a builder to stand up a concept in new markets and will not ask him to hold a line for three seasons.",
+     "claim": "will not ask him to hold a line for three seasons",
+     "kind": "duration",
+     "ok": false,
+     "span": "will not ask him to hold a line for three seasons",
+     "why": "résumé: Nothing on tenure or a three-season span",
+     "votes": 1
+    },
+    {
+     "s": 8,
+     "path": "badges.0.earned_by",
+     "sentence": "Took a single chicken concept and turned it into a franchise rather than leaving it a counter in one town",
+     "claim": "turned it into a franchise rather than leaving it a counter in one town",
+     "kind": "life_event",
+     "ok": false,
+     "span": "turned it into a franchise rather than leaving it a counter in one town",
+     "why": "résumé: Decided to begin franchising the concept; 'a counter in one town' is not stated",
+     "votes": 1
+    },
+    {
+     "s": 20,
+     "path": "season_stats.1.line",
+     "sentence": "Built the franchise from one counter into a multi-location name",
+     "claim": "from one counter into a multi-location name",
+     "kind": "count",
+     "ok": false,
+     "span": "from one counter into a multi-location name",
+     "why": "résumé: Résumé says he decided to franchise the chicken concept; no counter or location count given.",
+     "votes": 3
+    },
+    {
+     "s": 19,
+     "path": "season_stats.0.line",
+     "sentence": "Stoked the boiler, fed the furnace, learned who held the power",
+     "claim": "Stoked the boiler, fed the furnace, learned who held the power",
+     "kind": "life_event",
+     "ok": false,
+     "span": "Stoked the boiler, fed the furnace, learned who held the power",
+     "why": "résumé: Résumé says only 'steam engine stoker'; boiler, furnace and power learning are not stated.",
+     "votes": 1
+    },
+    {
+     "s": 13,
+     "path": "strengths.0",
+     "sentence": "Builds a concept into a franchise from nothing",
+     "claim": "Builds a concept into a franchise from nothing",
+     "kind": "life_event",
+     "ok": false,
+     "span": "Builds a concept into a franchise from nothing",
+     "why": "résumé: Chicken concept franchising begun; 'from nothing' not stated",
+     "votes": 2
+    },
+    {
+     "s": 23,
+     "path": "draft.note",
+     "sentence": "Entered through the steam engine and a conventional first job with no pedigree signal, so it sits in the middle of the second round; the self-built franchise is what lifted the career above that starting slot.",
+     "claim": "a conventional first job with no pedigree signal",
+     "kind": "life_event",
+     "ok": false,
+     "span": "a conventional first job with no pedigree signal",
+     "why": "résumé: Early jobs included steam engine stoker; 'first job' not stated",
+     "votes": 1
+    },
+    {
+     "s": 22,
+     "path": "contract.descriptor",
+     "sentence": "Fair starter deal for a builder who sold before the market turned",
+     "claim": "sold before the market turned",
+     "kind": "life_event",
+     "ok": false,
+     "span": "sold before the market turned",
+     "why": "résumé: Sold at 65 after the interstate cut traffic; market turn not stated.",
+     "votes": 1
+    },
+    {
+     "s": 25,
+     "path": "full_report",
+     "sentence": "Dave DeBusschere did the same in a different sport, playing basketball and pitching in the majors at once because he couldn't stand one lane.",
+     "claim": "playing basketball and pitching in the majors at once",
+     "kind": "contradicted",
+     "ok": false,
+     "span": "playing basketball and pitching in the majors at once",
+     "why": "résumé: nothing",
+     "votes": 2
+    },
+    {
+     "s": 26,
+     "path": "full_report",
+     "sentence": "You are a restless builder by the same logic, and your résumé is a list of places you got bored enough to start over.",
+     "claim": "your résumé is a list of places you got bored enough to start over",
+     "kind": "contradicted",
+     "ok": false,
+     "span": "your résumé is a list of places you got bored enough to start over",
+     "why": "résumé: Held a number of jobs early in life, including steam engine stoker.",
+     "votes": 2
+    },
+    {
+     "s": 28,
+     "path": "full_report",
+     "sentence": "Franchising it in earnest meant you stopped being the cook and started being the person who decides what a counter looks like in a town that has never heard of it.",
+     "claim": "Franchising it in earnest meant you stopped being the cook",
+     "kind": "life_event",
+     "ok": false,
+     "span": "Franchising it in earnest meant you stopped being the cook",
+     "why": "résumé: Franchising in earnest is stated; stopping being the cook is not stated.",
+     "votes": 2
+    },
+    {
+     "s": 33,
+     "path": "full_report",
+     "sentence": "Still, you describe yourself as running more of the operation than the record supports, which is the part worth saying out loud.",
+     "claim": "running more of the operation than the record supports",
+     "kind": "contradicted",
+     "ok": false,
+     "span": "running more of the operation than the record supports",
+     "why": "résumé: Quiz: 'They think I run more than I do'; the quiz says it is others' view, not the person's own claim.",
+     "votes": 2
+    },
+    {
+     "s": 34,
+     "path": "full_report",
+     "sentence": "A man who sold a franchise because the customers drove past is not describing the whole machine when he claims to have been driving it.",
+     "claim": "A man who sold a franchise because the customers drove past",
+     "kind": "life_event",
+     "ok": false,
+     "span": "A man who sold a franchise because the customers drove past",
+     "why": "résumé: Sold the business after I-75 reduced traffic; 'franchise' not stated as sold.",
+     "votes": 2
+    },
+    {
+     "s": 35,
+     "path": "why_this_player",
+     "sentence": "DeBusschere treated basketball as one lane of a larger operational ambition and kept building afterward, the same way you treated a steam engine and a chicken counter as stations on a route to something you could own, and both of you describe the bigger role than the record grants.",
+     "claim": "both of you describe the bigger role than the record grants",
+     "kind": "contradicted",
+     "ok": false,
+     "span": "both of you describe the bigger role than the record grants",
+     "why": "résumé: Quiz says others think they run more than they do; 'describe a bigger role' reverses who said it.",
+     "votes": 1
+    },
+    {
+     "s": 28,
+     "path": "full_report",
+     "sentence": "Franchising it in earnest meant you stopped being the cook and started being the person who decides what a counter looks like in a town that has never heard of it.",
+     "claim": "in a town that has never heard of it",
+     "kind": "life_event",
+     "ok": false,
+     "span": "in a town that has never heard of it",
+     "why": "résumé: nothing",
+     "votes": 2
+    },
+    {
+     "s": 29,
+     "path": "full_report",
+     "sentence": "DeBusschere ended up running a rival league as commissioner and taking adult responsibility years before anyone his age was trusted with it.",
+     "claim": "ended up running a rival league as commissioner",
+     "kind": "title",
+     "ok": false,
+     "span": "ended up running a rival league as commissioner",
+     "why": "résumé: nothing",
+     "votes": 1
+    }
+   ],
+   "verify": [
+    {
+     "s": 3,
+     "path": "card_summary",
+     "sentence": "By your own quiz answer, people think you run more than you do, and the résumé suggests you ran plenty.",
+     "claim": "the résumé suggests you ran plenty",
+     "kind": "contradicted",
+     "ok": false,
+     "span": "the résumé suggests you ran plenty",
+     "why": "résumé: Résumé gives no running or workload evidence; it lists jobs, franchising, and a sale.",
+     "votes": 2
+    },
+    {
+     "s": 28,
+     "path": "full_report",
+     "sentence": "Franchising it in earnest meant going from one chicken concept to a brand other people would run under your name.",
+     "claim": "going from one chicken concept to a brand",
+     "kind": "life_event",
+     "ok": false,
+     "span": "going from one chicken concept to a brand",
+     "why": "résumé: Résumé gives one chicken concept and franchising it; 'brand' and 'one to a brand' framing is inferred.",
+     "votes": 2
+    },
+    {
+     "s": 35,
+     "path": "why_this_player",
+     "sentence": "DeBusschere treated basketball as one lane of a larger operational ambition and kept building afterward, the same way you treated a steam engine and a chicken counter as stations on a route to something you could own, and the quiz suggests people hand you a bigger role than you claim.",
+     "claim": "kept building afterward",
+     "kind": "life_event",
+     "ok": false,
+     "span": "kept building afterward",
+     "why": "résumé: Résumé shows he sold the business at 65; nothing about building afterward.",
+     "votes": 2
+    },
+    {
+     "s": 28,
+     "path": "full_report",
+     "sentence": "Franchising it in earnest meant going from one chicken concept to a brand other people would run under your name.",
+     "claim": "from one chicken concept to a brand other people would run under your name",
+     "kind": "life_event",
+     "ok": false,
+     "span": "from one chicken concept to a brand other people would run under your name",
+     "why": "résumé: Franchising his chicken concept; no mention of multiple concepts or brand",
+     "votes": 2
+    },
+    {
+     "s": 35,
+     "path": "why_this_player",
+     "sentence": "DeBusschere treated basketball as one lane of a larger operational ambition and kept building afterward, the same way you treated a steam engine and a chicken counter as stations on a route to something you could own, and the quiz suggests people hand you a bigger role than you claim.",
+     "claim": "the quiz suggests people hand you a bigger role than you claim",
+     "kind": "contradicted",
+     "ok": false,
+     "span": "the quiz suggests people hand you a bigger role than you claim",
+     "why": "résumé: Quiz answer: 'They think I run more than I do' (no bigger-role claim)",
+     "votes": 2
+    }
+   ],
+   "rewrite": {
+    "units": [
+     {
+      "id": "1",
+      "path": "why_this_player",
+      "text": "DeBusschere treated basketball as one lane of a larger operational ambition and kept building afterward, the same way you treated a steam engine and a chicken counter as stations on a route to something you could own, and the quiz suggests people hand you a bigger role than you claim.",
+      "problems": [
+       "\"DeBusschere treated basketball as one lane of a larger operational ambition and kept building afterward, the same way you treated a steam engine and a chicken counter as stations on a route to something you could own, and the quiz suggests people hand you a bigger role than you claim.\": kept building afterward"
+      ]
+     }
+    ],
+    "applied": [
+     "1"
+    ],
+    "rejected": {},
+    "rewrites": {
+     "1": "The comp is Dave DeBusschere: you stoked a steam engine early on, then decided to franchise a chicken concept in earnest, and you describe the whole thing as built from nothing, with a small crew you led. You also say people think you run more than you do, which is a funny thing to claim about someone who took the last shot."
+    },
+    "verify": [
+     {
+      "s": 35,
+      "path": "why_this_player",
+      "sentence": "The comp is Dave DeBusschere: you stoked a steam engine early on, then decided to franchise a chicken concept in earnest, and you describe the whole thing as built from nothing, with a small crew you led.",
+      "claim": "then decided to franchise a chicken concept in earnest",
+      "kind": "life_event",
+      "ok": false,
+      "span": "then decided to franchise a chicken concept in earnest",
+      "why": "résumé: Decided to begin franchising his chicken concept in earnest; the résumé gives no date for the decision relative to the stoker job.",
+      "votes": 2
+     },
+     {
+      "s": 35,
+      "path": "why_this_player",
+      "sentence": "The comp is Dave DeBusschere: you stoked a steam engine early on, then decided to franchise a chicken concept in earnest, and you describe the whole thing as built from nothing, with a small crew you led.",
+      "claim": "you stoked a steam engine early on, then decided",
+      "kind": "life_event",
+      "ok": false,
+      "span": "you stoked a steam engine early on, then decided",
+      "why": "résumé: Held a number of jobs early in life, including steam engine stoker; order of franchising decision not dated",
+      "votes": 2
+     }
+    ]
+   },
+   "cut": [
+    {
+     "path": "card_summary",
+     "text": "By your own quiz answer, people think you run more than you do, and the résumé suggests you ran plenty.",
+     "why": "the résumé suggests you ran plenty"
+    },
+    {
+     "path": "full_report",
+     "text": "Franchising it in earnest meant going from one chicken concept to a brand other people would run under your name.",
+     "why": "going from one chicken concept to a brand"
+    },
+    {
+     "path": "why_this_player",
+     "text": "The comp is Dave DeBusschere: you stoked a steam engine early on, then decided to franchise a chicken concept in earnest, and you describe the whole thing as built from nothing, with a small crew you led.",
+     "why": "then decided to franchise a chicken concept in earnest"
+    }
+   ],
+   "filler": [],
+   "checkOk": true,
+   "calls": 16,
+   "ms": {
+    "check": 3747,
+    "repair": 10519,
+    "verify": 4522,
+    "rewrite": 3444
+   }
+  },
+  "claimUsage": {
+   "in": 36726,
+   "out": 10165
+  },
+  "repairUsage": {
+   "in": 5443,
+   "out": 930,
+   "called": true
+  },
+  "rewriteUsage": {
+   "in": 1226,
+   "out": 108,
+   "called": true
+  }
+ },
+ "_meta": {
+  "slug": "harland-sanders",
+  "title": "Harland Sanders, founder of KFC",
+  "resume": "Held a number of jobs early in life, including steam engine stoker. Decided to begin franchising his chicken concept in earnest. Sold the business at age 65 after the new Interstate 75 reduced customer traffic.",
+  "answers": {
+   "q1": "I built it from nothing",
+   "q2": "With a small crew I led",
+   "q3": "Takes the last shot",
+   "q4": "A couple of full reinventions",
+   "q5": "Say it to their face, fast",
+   "q6": "They think I run more than I do",
+   "q7": "Out on my own, built something mine",
+   "q8": "The craft itself"
+  },
+  "seconds": 31.4
+ }
+}
