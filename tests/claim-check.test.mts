@@ -196,7 +196,9 @@ test("route: the repair keeps the claim in a headline field, so the backstop goe
   c.card_summary = `Quiet start. ${SIX}`;
   fake().comp = JSON.stringify(c);
   const sents = cc.claimSentences(c);
-  fake().claims = JSON.stringify({ claims: [{ s: sents.find((x: Comp) => x.text === SIX).s, claim: "six teams", kind: "count", ok: false, span: "six times" }] });
+  // The fact desk flags the draft's sentence only (a fixed reply would point its number at another sentence in the re-check).
+  const flagged = JSON.stringify({ claims: [{ s: sents.find((x: Comp) => x.text === SIX).s, claim: "six teams", kind: "count", ok: false, span: "six times" }] });
+  fake().claims = (user: string) => (user.includes(SIX) ? flagged : '{"claims":[]}');
   fake().repair = JSON.stringify({ "1": "You built it six times, again." });
   const body = await (await post(RESUME)).json();
   // Round 5: the card summary is a headline field, so no résumé bullet: the repair's version still says "six
@@ -522,6 +524,24 @@ test("headline: firm flags (a code floor, or two reads) cut their sentences; a s
   ];
   const { comp } = cc.backstopClaims(c, recs, MAURICE);
   assert.equal(comp.ovr_rationale, A);
+});
+
+test("headline: a sentence three reads flag never ships, even when every version has one; the screenshot borrows the card's clean sentence (nurse live 12/17)", () => {
+  const draft = blank();
+  draft.screenshot_line = "You say you run less than you do, and the 140 people reporting to you are the only ones who didn't get the memo.";
+  draft.card_summary = "A cardiac nurse who now runs patient flow for 310 beds. Quiet second.";
+  const now = { ...structuredClone(draft), screenshot_line: "You think you run more than you do, and the 140 staff would settle it." };
+  const recs = [
+    { s: 1, path: "screenshot_line", sentence: draft.screenshot_line, claim: "x", span: "You say you run less than you do", kind: "contradicted", ok: false, votes: 3 },
+    { s: 1, path: "screenshot_line", sentence: now.screenshot_line, claim: "x", span: "You think you run more", kind: "contradicted", ok: false, floor: true },
+  ];
+  const { comp, kept } = cc.backstopClaims(now, recs, COOK, [now, draft]);
+  assert.equal(comp.screenshot_line, "A cardiac nurse who now runs patient flow for 310 beds.");
+  assert.ok(kept.some((k: Comp) => /borrowed/.test(k.why)));
+  // Any other headline field in the same spot is left empty, never given a bullet.
+  const w = { ...structuredClone(draft), why_this_player: "You say you run less than you do." };
+  const r2 = cc.backstopClaims(w, [{ ...recs[0], path: "why_this_player", sentence: w.why_this_player }], COOK);
+  assert.equal(r2.comp.why_this_player, "");
 });
 
 test("headline: a rewrite two reads reject goes back to the repair's version when that one is only softly flagged", () => {

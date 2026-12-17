@@ -294,20 +294,23 @@ const hitBy = (r: ClaimRecord, path: string, text: string) =>
 
 /** What a headline field gets when the cut would empty it. Versions newest first (what the stage ended with, then
  *  the repair's, then the draft's): the first one that keeps at least one sentence once its firm-flagged sentences
- *  are out is used, soft-flagged sentences included. Failing that, the newest version flagged only by model reads
- *  (no code floor) stays whole. Failing that, the field is left empty. Never a résumé bullet. */
-export function headlineKeep(path: string, versions: string[], records: ClaimRecord[]): { text: string; how: "trimmed" | "soft" | "empty"; from: number } {
+ *  are out is used, soft-flagged sentences included. A firm-flagged sentence never ships in a headline field (12/17
+ *  live, first run: keeping a version "flagged only by model reads" shipped a 3-read reversed answer). When every
+ *  version is firm-flagged in every sentence, the screenshot line borrows the card summary's first sentence that
+ *  carries no firm flag (written for this person and checked; the share text is never blank); any other field is
+ *  left empty. Never a résumé bullet. */
+export function headlineKeep(path: string, versions: string[], records: ClaimRecord[], borrow?: { path: string; text: string }): { text: string; how: "trimmed" | "borrowed" | "empty"; from: number } {
   // `from` is the index in `versions` as given (0 = newest), so the caller can name it.
   const idx = versions.map((v, i) => (typeof v === "string" && v.trim() && versions.indexOf(v) === i ? i : -1)).filter((i) => i >= 0);
+  const clean = (p: string, v: string) => sentenceSpans(v).filter((sp) => !records.some((r) => firm(r) && hitBy(r, p, v.slice(sp.start, sp.end))));
   for (const i of idx) {
     const v = versions[i];
-    const keep = sentenceSpans(v).filter((sp) => !records.some((r) => firm(r) && hitBy(r, path, v.slice(sp.start, sp.end))));
+    const keep = clean(path, v);
     if (keep.length) return { text: keep.map((sp) => v.slice(sp.start, sp.end).trim()).join(" "), how: "trimmed", from: i };
   }
-  for (const i of idx) {
-    const v = versions[i];
-    const floored = sentenceSpans(v).some((sp) => records.some((r) => r.floor && hitBy(r, path, v.slice(sp.start, sp.end))));
-    if (!floored) return { text: v, how: "soft", from: i };
+  if (borrow?.text.trim()) {
+    const first = clean(borrow.path, borrow.text)[0];
+    if (first) return { text: borrow.text.slice(first.start, first.end).trim(), how: "borrowed", from: -1 };
   }
   return { text: "", how: "empty", from: -1 };
 }
@@ -346,13 +349,14 @@ export function backstopClaims(comp: Comp, records: ClaimRecord[], careerText = 
     if (HEADLINE.test(e.path)) {
       // Round 5: a headline field is never handed a résumé bullet. Work from the whole field as it stood before
       // any cut (a two-sentence field loses its first sentence above before the second empties it).
-      const k = headlineKeep(e.path, [String(getAt(comp, e.path) ?? ""), ...earlier.map((c) => String(getAt(c, e.path) ?? ""))], records);
+      const k = headlineKeep(e.path, [String(getAt(comp, e.path) ?? ""), ...earlier.map((c) => String(getAt(c, e.path) ?? ""))], records,
+        e.path === "screenshot_line" ? { path: "card_summary", text: String(getAt(out, "card_summary") ?? "") } : undefined);
       setAt(out, e.path, k.text);
       const ks = sentenceSpans(k.text).map((sp) => norm(k.text.slice(sp.start, sp.end)));
       for (let i = cut.length - 1; i >= 0; i--) {
-        if (cut[i].path === e.path && ks.includes(norm(cut[i].text))) kept.push(...cut.splice(i, 1).map((c) => ({ ...c, why: `${c.why} (kept: ${k.how === "soft" ? "one model read, no code floor" : "soft flag only"})` })));
+        if (cut[i].path === e.path && ks.includes(norm(cut[i].text))) kept.push(...cut.splice(i, 1).map((c) => ({ ...c, why: `${c.why} (kept: one model read, no code floor)` })));
       }
-      if (k.from > 0 || k.how === "empty") kept.push({ path: e.path, text: k.text, why: k.how === "empty" ? "every version had a code-floor flag in every sentence; left empty" : `went back to an earlier version (${k.from === 1 ? "the repair's" : "the draft's"})` });
+      if (k.from > 0 || k.how !== "trimmed") kept.push({ path: e.path, text: k.text, why: k.how === "empty" ? "every version firm-flagged in every sentence; left empty" : k.how === "borrowed" ? "every version firm-flagged; borrowed the card summary's first clean sentence" : `went back to an earlier version (${k.from === 1 ? "the repair's" : "the draft's"})` });
       continue;
     }
     const badge = /^badges\.(\d+)\.(label|earned_by)$/.exec(e.path);

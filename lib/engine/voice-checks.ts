@@ -501,7 +501,10 @@ export function applyRepair(
 
 // ---- Facts and badge pairs -------------------------------------------------------
 
-const NOT_NAMES = new Set(["i", "you", "your", "yours", "the", "a", "an", "and", "but", "or", "so", "it", "its", "that", "this", "these", "those", "he", "she", "they", "we", "if", "when", "then", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]);
+const NOT_NAMES = new Set(["i", "you", "your", "yours", "the", "a", "an", "and", "but", "or", "so", "it", "its", "that", "this", "these", "those", "he", "she", "they", "we", "if", "when", "then", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december",
+  // Common workplace shorthand that names no fact (12/17 live: a correct nurse line was refused for "ER" when the
+  // résumé says "emergency department").
+  "er", "icu", "hr", "ceo", "cfo", "coo", "cto", "vp", "gm", "ux", "ui", "ai", "kpi", "kpis", "roi", "seo", "nba", "wnba"]);
 
 function norm(w: string): string {
   return w.toLowerCase().replace(/['’]s$/, "").replace(/['’]/g, "");

@@ -235,6 +235,7 @@ test("facts: a unit letter after a figure (781M, 129M+, 400K) is not a name (12/
   assert.deepEqual(f("366 stories and 129M pageviews, with 400K at Barstool."), []);
   assert.deepEqual(f("You did 781M at Gannett."), ["Gannett"]); // a real unknown name still counts
   assert.deepEqual(f("You did 999M pageviews."), ["999"]); // and an unknown figure
+  assert.deepEqual(f("The 4.1-hour ER wait you got down to 2.9, with the ICU and HR watching."), ["4", "1", "2", "9"].filter((n) => !resume.includes(n)));
 });
 
 test("repair: a rewrite with an invented name goes back once; if it still fails the original text stays", async () => {
