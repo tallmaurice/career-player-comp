@@ -134,10 +134,14 @@ export function durationClaims(comp: Comp, careerText: string, sents: ClaimSente
     const hits = roleHits(x.text, rs);
     const used = new Set<Duration>();
     // Pairs "A ... to ... B" with a short run of words between.
+    const linked = (i: number, j: number) => /^(?:['’]s)?\s+(?:[\w'’&-]+\s+){0,3}to\s+(?:[\w'’&-]+\s+){0,2}$/i.test(x.text.slice(hits[i].end, hits[j].at));
     for (let i = 0; i < hits.length; i++) {
-      for (let j = i + 1; j < hits.length; j++) {
-        const between = x.text.slice(hits[i].end, hits[j].at);
-        if (!/^(?:['’]s)?\s+(?:[\w'’&-]+\s+){0,3}to\s+(?:[\w'’&-]+\s+){0,2}$/i.test(between)) continue;
+      for (let j0 = i + 1; j0 < hits.length; j0++) {
+        if (!linked(i, j0)) continue;
+        // A chain "from A to B to C" is one span, A to the last role named (12/17 live: "Fifteen years from
+        // Barstool Philadelphia to ESPN to PressBox" was read as Barstool to ESPN, 11 years, and a right line cut).
+        let j = j0;
+        for (let k = j + 1; k < hits.length; k++) if (linked(j, k)) j = k;
         const spans: Array<{ d: number; a: Role; b: Role }> = [];
         for (const a of hits[i].roles) for (const b of hits[j].roles) if (b.start > a.start + 0.01) spans.push({ d: b.start - a.start, a, b });
         if (!spans.length) continue;

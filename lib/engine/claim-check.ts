@@ -30,6 +30,7 @@ export type ClaimRecord = {
   span?: string; // exact words in the sentence that carry the unsupported part
   why?: string;
   votes?: number; // how many check calls flagged this sentence
+  floor?: boolean; // a code floor (numbers, spans, answers, times, order) found it or backs it
 };
 
 // Fields that can carry a claim about the person. stat_line and the grade letters
@@ -276,15 +277,51 @@ export function factLine(comp: Comp, path: string, was: string, careerText: stri
   return pick ? whole(pick) : null;
 }
 
+// ---- Headline fields (round 5) ------------------------------------------------------
+
+/** Fields a reader sees first and shares: the screenshot line, the card summary, the rating's rationale, the
+ *  front-office fit, why this player, the contract and draft notes. A résumé bullet never goes in one (12/17 live:
+ *  in 4 of 5 reports a correct line here was swapped for a raw bullet that didn't do the field's job). */
+export const HEADLINE = /^(?:screenshot_line|card_summary|ovr_rationale|front_office_fit|why_this_player|contract\.descriptor|draft\.note)$/;
+
+/** A flag strong enough to cut a headline sentence: a code floor found it or backs it, or at least two model
+ *  reads agreed. One model read alone is soft (live 12/17: one Haiku vote cut "People see a plan in you; you
+ *  say you're improvising", the cook's own answer, stated right). A record with no vote count (made by hand) is firm. */
+export const firm = (r: ClaimRecord) => !r.ok && (r.floor === true || r.votes === undefined || r.votes >= 2);
+
+const hitBy = (r: ClaimRecord, path: string, text: string) =>
+  !r.ok && r.path === path && (r.span ? norm(text).includes(norm(r.span)) : norm(text) === norm(r.sentence));
+
+/** What a headline field gets when the cut would empty it. Versions newest first (what the stage ended with, then
+ *  the repair's, then the draft's): the first one that keeps at least one sentence once its firm-flagged sentences
+ *  are out is used, soft-flagged sentences included. Failing that, the newest version flagged only by model reads
+ *  (no code floor) stays whole. Failing that, the field is left empty. Never a résumé bullet. */
+export function headlineKeep(path: string, versions: string[], records: ClaimRecord[]): { text: string; how: "trimmed" | "soft" | "empty"; from: number } {
+  // `from` is the index in `versions` as given (0 = newest), so the caller can name it.
+  const idx = versions.map((v, i) => (typeof v === "string" && v.trim() && versions.indexOf(v) === i ? i : -1)).filter((i) => i >= 0);
+  for (const i of idx) {
+    const v = versions[i];
+    const keep = sentenceSpans(v).filter((sp) => !records.some((r) => firm(r) && hitBy(r, path, v.slice(sp.start, sp.end))));
+    if (keep.length) return { text: keep.map((sp) => v.slice(sp.start, sp.end).trim()).join(" "), how: "trimmed", from: i };
+  }
+  for (const i of idx) {
+    const v = versions[i];
+    const floored = sentenceSpans(v).some((sp) => records.some((r) => r.floor && hitBy(r, path, v.slice(sp.start, sp.end))));
+    if (!floored) return { text: v, how: "soft", from: i };
+  }
+  return { text: "", how: "empty", from: -1 };
+}
+
 const titleCase = (t: string) => t.split(/\s+/).map((w) => (w.length > 3 || /^\d/.test(w) ? w[0].toUpperCase() + w.slice(1) : w.toLowerCase())).join(" ");
 
 /** Cut the sentences that still carry a flagged fact, without ever padding. A field with other sentences just
  *  loses the one (paragraph breaks stay); a strengths or weaknesses entry is dropped while another is left;
  *  a field left with nothing gets the résumé's own closest bullet (a badge whose label had to go too gets a
  *  label made from that bullet). No stock lines. Returns what was cut, for the log. */
-export function backstopClaims(comp: Comp, records: ClaimRecord[], careerText = ""): { comp: Comp; cut: Array<{ path: string; text: string; why: string }> } {
+export function backstopClaims(comp: Comp, records: ClaimRecord[], careerText = "", earlier: Comp[] = []): { comp: Comp; cut: Array<{ path: string; text: string; why: string }>; kept: Array<{ path: string; text: string; why: string }> } {
   const out = structuredClone(comp);
   const cut = survivors(out, records);
+  const kept: Array<{ path: string; text: string; why: string }> = [];
   const drop: Record<"strengths" | "weaknesses", Set<number>> = { strengths: new Set(), weaknesses: new Set() };
   const emptied: Array<{ path: string; was: string }> = [];
   for (const c of cut) {
@@ -306,6 +343,18 @@ export function backstopClaims(comp: Comp, records: ClaimRecord[], careerText = 
   }
   for (const e of emptied) {
     if (e.path === "archetype_title") continue; // a title stays; the checker never lists one
+    if (HEADLINE.test(e.path)) {
+      // Round 5: a headline field is never handed a résumé bullet. Work from the whole field as it stood before
+      // any cut (a two-sentence field loses its first sentence above before the second empties it).
+      const k = headlineKeep(e.path, [String(getAt(comp, e.path) ?? ""), ...earlier.map((c) => String(getAt(c, e.path) ?? ""))], records);
+      setAt(out, e.path, k.text);
+      const ks = sentenceSpans(k.text).map((sp) => norm(k.text.slice(sp.start, sp.end)));
+      for (let i = cut.length - 1; i >= 0; i--) {
+        if (cut[i].path === e.path && ks.includes(norm(cut[i].text))) kept.push(...cut.splice(i, 1).map((c) => ({ ...c, why: `${c.why} (kept: ${k.how === "soft" ? "one model read, no code floor" : "soft flag only"})` })));
+      }
+      if (k.from > 0 || k.how === "empty") kept.push({ path: e.path, text: k.text, why: k.how === "empty" ? "every version had a code-floor flag in every sentence; left empty" : `went back to an earlier version (${k.from === 1 ? "the repair's" : "the draft's"})` });
+      continue;
+    }
     const badge = /^badges\.(\d+)\.(label|earned_by)$/.exec(e.path);
     if (badge && badge[2] === "label") {
       const eb = out.badges[Number(badge[1])].earned_by;
@@ -321,10 +370,10 @@ export function backstopClaims(comp: Comp, records: ClaimRecord[], careerText = 
   }
   for (const k of ["strengths", "weaknesses"] as const) {
     if (!drop[k].size) continue;
-    const kept = out[k].filter((_, i) => !drop[k].has(i));
-    out[k] = kept.length ? kept : out[k].slice(0, 1).map((t, i) => factLine(out, `${k}.${i}`, t, careerText) ?? t);
+    const left = out[k].filter((_, i) => !drop[k].has(i));
+    out[k] = left.length ? left : out[k].slice(0, 1).map((t, i) => factLine(out, `${k}.${i}`, t, careerText) ?? t);
   }
-  return { comp: out, cut };
+  return { comp: out, cut, kept };
 }
 
 /** Deterministic floor under the model check: "<number> times" where the résumé has no such number and no
@@ -560,6 +609,7 @@ export type ClaimStage = {
   verify: ClaimRecord[];      // hard facts the re-check found in the repair's new sentences
   rewrite: { units: RewriteUnit[]; applied: string[]; rejected: Record<string, string>; rewrites: Record<string, string>; verify: ClaimRecord[] };
   cut: Array<{ path: string; text: string; why: string }>;
+  kept: Array<{ path: string; text: string; why: string }>; // headline sentences the backstop would have cut but kept (round 5)
   filler: Array<{ path: string; text: string; why: string }>; // what the filler check still finds at the end (should be none)
   checkOk: boolean;
   calls: number;
@@ -578,7 +628,7 @@ function floors(comp: Comp, careerText: string, answers: Partial<QuizAnswers>, o
     ...durationClaims(comp, careerText, sents),
     ...answerClaims(comp, answers, sents),
     ...numberClaims(comp, careerText, answers, sents),
-  ];
+  ].map((r) => ({ ...r, floor: true }));
 }
 
 function addUnique(into: ClaimRecord[], more: ClaimRecord[]) {
@@ -631,7 +681,7 @@ export async function runClaimStage(
   for (const f of floors(draft, careerText, answers)) {
     // A floor's note (the résumé's real span, the answer) is worth more to the repair than the model's.
     const same = claims.find((c) => c.path === f.path && c.sentence === f.sentence && !c.ok);
-    if (same) same.why = `${same.why ? `${same.why}; ` : ""}${f.why}`;
+    if (same) Object.assign(same, { why: `${same.why ? `${same.why}; ` : ""}${f.why}`, floor: true });
     else claims.push(f);
   }
   const t1 = Date.now();
@@ -692,9 +742,9 @@ export async function runClaimStage(
     addUnique(rw.verify, floors(comp, careerText, answers, fresh2));
   }
   const t4 = Date.now();
-  const b = backstopClaims(comp, [...claims, ...verify, ...rw.verify], careerText);
+  const b = backstopClaims(comp, [...claims, ...verify, ...rw.verify], careerText, [repaired, draft]);
   return {
-    comp: b.comp, claims, verify, rewrite: rw, cut: b.cut, filler: fillerHits(b.comp), checkOk: first.claims !== null, calls,
+    comp: b.comp, claims, verify, rewrite: rw, cut: b.cut, kept: b.kept, filler: fillerHits(b.comp), checkOk: first.claims !== null, calls,
     ms: { check: t1 - t0, repair: t2 - t1, verify: t3 - t2, rewrite: t4 - t3 },
   };
 }

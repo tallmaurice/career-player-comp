@@ -534,7 +534,9 @@ export function inventedFacts(text: string, resume: string, comp: Comp, isLabel 
   const bad: string[] = [];
   for (const n of numbersIn(text)) if (!nums.has(n) && !bad.includes(n)) bad.push(n);
   if (isLabel) return bad;
-  const re = /\p{Lu}[\p{L}\p{N}'’&-]*/gu;
+  // A capital right after a digit or letter is a unit, not a name: "781M", "129M+", "400K" (12/16 and 12/17
+  // live: a correct rewrite was refused as "invented: M").
+  const re = /(?<![\p{L}\p{N}])\p{Lu}[\p{L}\p{N}'’&-]*/gu;
   for (let m = re.exec(text); m; m = re.exec(text)) {
     const w = m[0];
     const n = norm(w);

@@ -126,18 +126,18 @@ test("backstop: a sentence whose unsupported words survived the repair is cut; a
   assert.equal(same.comp.card_summary, fixed.card_summary);
 });
 
-test("backstop: a lone unsupported sentence gets the résumé's own closest line, never a stock line; a strengths or weaknesses entry is dropped", () => {
+test("backstop: a lone unsupported sentence in a season line gets the résumé's own closest line, never a stock line; a strengths or weaknesses entry is dropped", () => {
   const c = blank();
-  c.screenshot_line = SIX;
+  c.season_stats[0].line = SIX;
   c.card_summary = "Quiet first. Quiet second.";
   c.weaknesses[0] = SIX;
   const before = c.weaknesses.length;
   const recs = [
-    { s: 1, path: "screenshot_line", sentence: SIX, claim: "six", kind: "count", ok: false, span: "six times" },
+    { s: 1, path: "season_stats.0.line", sentence: SIX, claim: "six", kind: "count", ok: false, span: "six times" },
     { s: 2, path: "weaknesses.0", sentence: SIX, claim: "six", kind: "count", ok: false, span: "six times" },
   ];
   const { comp } = cc.backstopClaims(c, recs, RESUME);
-  assert.equal(comp.screenshot_line, "Built a 12-person desk at Complex.");
+  assert.equal(comp.season_stats[0].line, "Built a 12-person desk at Complex.");
   assert.deepEqual(fl.fillerHits(comp), []);
   assert.equal(comp.weaknesses.length, before - 1);
   assert.ok(!JSON.stringify(comp).includes("six times"));
@@ -191,7 +191,7 @@ test("route: nothing flagged and no voice problem means no repair call and no re
   assert.deepEqual(kinds, ["stream", ...Array(9).fill("create:claim")]);
 });
 
-test("route: the repair keeps the claim in a one-sentence field, so the backstop puts the résumé's own line there, never filler", async () => {
+test("route: the repair keeps the claim in a headline field, so the backstop goes back to the draft's clean sentence, never a bullet or filler", async () => {
   const c = blank();
   c.card_summary = `Quiet start. ${SIX}`;
   fake().comp = JSON.stringify(c);
@@ -199,7 +199,9 @@ test("route: the repair keeps the claim in a one-sentence field, so the backstop
   fake().claims = JSON.stringify({ claims: [{ s: sents.find((x: Comp) => x.text === SIX).s, claim: "six teams", kind: "count", ok: false, span: "six times" }] });
   fake().repair = JSON.stringify({ "1": "You built it six times, again." });
   const body = await (await post(RESUME)).json();
-  assert.equal(body.comp.card_summary, "Built a 12-person desk at Complex.");
+  // Round 5: the card summary is a headline field, so no résumé bullet: the repair's version still says "six
+  // times" (a code floor), so the backstop goes back to the draft and keeps its clean sentence.
+  assert.equal(body.comp.card_summary, "Quiet start.");
   assert.deepEqual(fl.fillerHits(body.comp), []);
 });
 
@@ -427,6 +429,23 @@ test("durationClaims: a length about the person longer than the whole career is 
   assert.deepEqual(spansOf(ok, MAURICE), []);
 });
 
+test("durationClaims: 'from A to B to C' is one span, A to the last role named (12/17 live)", () => {
+  const cv = `${MAURICE}\n### Senior Deputy Editor | ESPN | Bristol, CT | March 2022 - August 2026`;
+  const ok = blank();
+  ok.ovr_rationale = "Fifteen years from Barstool Philadelphia to ESPN to PressBox puts you in accomplished-operator territory.";
+  assert.deepEqual(spansOf(ok, cv), []);
+  // The chain's real length is still enforced, and a plain pair still reads as before.
+  const bad = blank();
+  bad.ovr_rationale = "Eleven years from Barstool Philadelphia to ESPN to PressBox puts you here.";
+  bad.card_summary = "Fifteen years from Barstool to ESPN, then a desk of your own.";
+  const got = spansOf(bad, cv);
+  assert.deepEqual(got.map((r: Comp) => r.path).sort(), ["card_summary", "ovr_rationale"]);
+  assert.match(got.find((r: Comp) => r.path === "ovr_rationale").why, /2011.*PressBox.*2026/);
+  const pair = blank();
+  pair.card_summary = "Eleven years from Barstool to ESPN, then a desk of your own.";
+  assert.deepEqual(spansOf(pair, cv), []);
+});
+
 test("answerClaims: 'Try to coach them up' turned into 'replaced rather than coached' (badge label too) is a contradicted behavior", () => {
   const c = blank();
   c.badges[1].label = "Rebuilds Teams Instead Of Coaching Them";
@@ -460,13 +479,84 @@ test("fillerHits: stock filler lines, empty 'WHY:' fields and nothing-lines are 
   assert.deepEqual(fl.fillerHits(blank()), []);
 });
 
-test("backstop never pads: a lone flagged WHY line becomes the résumé's closest bullet, word for word", () => {
+test("backstop never pads: a lone WHY line a code floor proves wrong in every version is left empty, never a résumé bullet", () => {
   const c = blank();
   c.why_this_player = "Payton ran one franchise for eighteen years, the way you ran the line for 120 covers.";
-  const recs = [{ s: 1, path: "why_this_player", sentence: c.why_this_player, claim: "eighteen years", span: "eighteen years", kind: "duration", ok: false }];
-  const { comp } = cc.backstopClaims(c, recs, COOK);
-  assert.equal(comp.why_this_player, "Ran the line on dinner service for 120 covers a night.");
-  assert.deepEqual(fl.fillerHits(comp), []);
+  const recs = [{ s: 1, path: "why_this_player", sentence: c.why_this_player, claim: "eighteen years", span: "eighteen years", kind: "duration", ok: false, floor: true }];
+  const { comp, kept } = cc.backstopClaims(c, recs, COOK);
+  assert.equal(comp.why_this_player, "");
+  assert.ok(!COOK.includes("Ran the line") || !JSON.stringify(comp).includes("Ran the line on dinner service"));
+  assert.match(kept.find((k: Comp) => k.path === "why_this_player").why, /left empty/);
+});
+
+// ---- Round 5: headline fields never get a résumé bullet ----
+test("headline: one model read alone (soft) never cuts a lone headline sentence; it stays whole (cook live 12/17)", () => {
+  const c = blank();
+  const LINE = "People see a plan in you; you say you're improvising.";
+  c.screenshot_line = LINE;
+  c.contract.descriptor = "A max deal for the operator who runs patient flow.";
+  const recs = [
+    { s: 1, path: "screenshot_line", sentence: LINE, claim: "you say you're improvising", span: "you say you're improvising", kind: "contradicted", ok: false, votes: 1 },
+    { s: 2, path: "contract.descriptor", sentence: c.contract.descriptor, claim: "A max deal", span: "A max deal", kind: "count", ok: false, votes: 1 },
+  ];
+  const { comp, cut, kept } = cc.backstopClaims(c, recs, COOK);
+  assert.equal(comp.screenshot_line, LINE);
+  assert.equal(comp.contract.descriptor, "A max deal for the operator who runs patient flow.");
+  assert.deepEqual(cut, []);
+  assert.equal(kept.length, 2);
+  // The same lone line in a season stat line is still cut to a bullet (that field takes one).
+  const s2 = blank();
+  s2.season_stats[0].line = LINE;
+  const r2 = cc.backstopClaims(s2, [{ ...recs[0], path: "season_stats.0.line" }], COOK);
+  assert.ok(COOK.includes(r2.comp.season_stats[0].line.replace(/\.$/, "")));
+});
+
+test("headline: firm flags (a code floor, or two reads) cut their sentences; a soft-flagged sentence is what's left, never a bullet", () => {
+  const c = blank();
+  const A = "Fifteen years from Barstool to PressBox.";
+  const B = "You ran a desk of thirty.";
+  c.ovr_rationale = `${A} ${B}`;
+  const recs = [
+    { s: 1, path: "ovr_rationale", sentence: A, claim: "Fifteen years", span: "Fifteen years", kind: "duration", ok: false, votes: 1 },
+    { s: 2, path: "ovr_rationale", sentence: B, claim: "thirty", span: "desk of thirty", kind: "count", ok: false, votes: 2 },
+  ];
+  const { comp } = cc.backstopClaims(c, recs, MAURICE);
+  assert.equal(comp.ovr_rationale, A);
+});
+
+test("headline: a rewrite two reads reject goes back to the repair's version when that one is only softly flagged", () => {
+  const draft = blank();
+  draft.why_this_player = "Thomas ran Detroit the way you ran a dozen employers.";
+  const repaired = { ...structuredClone(draft), why_this_player: "Thomas ran Detroit the way you ran the Complex desk, top to bottom." };
+  const now = { ...structuredClone(draft), why_this_player: "Thomas ran Detroit the way you ran every desk at Complex." };
+  const recs = [
+    { s: 1, path: "why_this_player", sentence: draft.why_this_player, claim: "a dozen employers", span: "a dozen employers", kind: "count", ok: false, floor: true },
+    { s: 1, path: "why_this_player", sentence: repaired.why_this_player, claim: "top to bottom", span: "top to bottom", kind: "title", ok: false, votes: 1 },
+    { s: 1, path: "why_this_player", sentence: now.why_this_player, claim: "every desk", span: "every desk", kind: "superlative", ok: false, votes: 2 },
+  ];
+  const { comp, kept } = cc.backstopClaims(now, recs, MAURICE, [repaired, draft]);
+  assert.equal(comp.why_this_player, repaired.why_this_player);
+  assert.ok(kept.some((k: Comp) => /the repair's/.test(k.why)));
+});
+
+test("runClaimStage: a right rewrite of a headline field flagged again by one overlapping re-check read stays (Maurice A RATIONALE live 12/17)", async () => {
+  const c = blank();
+  const DRAFT = "A self-built app puts you in accomplished-operator territory with nobody else in the building.";
+  const FIX = "Fifteen years and a self-built app put you in accomplished-operator territory.";
+  c.ovr_rationale = DRAFT;
+  const seen = { d: 0, f: 0 };
+  const call = async (_s: string, user: string) => {
+    const at = (t: string) => cc.claimSentences({ ...c, ovr_rationale: t }).find((x: Comp) => x.text === t).s;
+    // One read of the draft and one read of the rewrite flag the same words; the other reads pass them.
+    if (user.includes(DRAFT) && !seen.d++) return JSON.stringify({ facts: [{ s: at(DRAFT), span: "accomplished-operator territory", ok: false, kind: "title" }] });
+    if (user.includes(FIX) && !seen.f++) return JSON.stringify({ facts: [{ s: at(FIX), span: "accomplished-operator territory", ok: false, kind: "title" }] });
+    return '{"facts":[]}';
+  };
+  const st = await cc.runClaimStage(c, MAURICE, {}, call, async (comp: Comp) => comp, { rewrite: async () => JSON.stringify({ "1": FIX }) });
+  assert.equal(seen.f >= 1, true);
+  assert.ok(st.rewrite.verify.some((r: Comp) => r.path === "ovr_rationale"), "the re-check vote counted under the old rule");
+  assert.equal(st.comp.ovr_rationale, FIX);
+  assert.ok(st.kept.some((k: Comp) => k.path === "ovr_rationale"));
 });
 
 test("applyRewrites: a whole field and a badge pair go in; a rewrite with an invented number or a filler line is refused", () => {
@@ -524,7 +614,7 @@ test("runClaimStage: a fact the repair can't fix sends its whole field to one re
   assert.deepEqual(st.rewrite.applied, ["1"]);
 });
 
-test("runClaimStage: when the rewrite still carries the fact, the backstop uses a résumé line, never filler", async () => {
+test("runClaimStage: when the rewrite still carries the fact, the backstop never ships it and never uses a résumé line in a headline field", async () => {
   const c = blank();
   c.why_this_player = "Dishwasher to owner in eighteen years, one restaurant standing.";
   const st = await cc.runClaimStage(c, COOK, {}, async () => '{"facts":[]}', async (comp: Comp) => comp, {
@@ -532,8 +622,16 @@ test("runClaimStage: when the rewrite still carries the fact, the backstop uses 
   });
   assert.ok(!/eighteen|two decades/.test(st.comp.why_this_player), st.comp.why_this_player);
   assert.ok(st.rewrite.verify.some((r: Comp) => r.span === "nearly two decades"));
-  assert.deepEqual(st.filler, []);
-  assert.ok(COOK.includes(st.comp.why_this_player.replace(/\.$/, "")), "the line is the résumé's own");
+  // Every version has a code-floor span error in its only sentence: the field is left empty, not given a bullet.
+  assert.equal(st.comp.why_this_player, "");
+  assert.ok(st.kept.some((k: Comp) => k.path === "why_this_player" && /left empty/.test(k.why)));
+  // The same chain in a season stat line still lands on the résumé's own line.
+  const s = blank();
+  s.season_stats[0].line = "Dishwasher to owner in eighteen years, one restaurant standing.";
+  const st2 = await cc.runClaimStage(s, COOK, {}, async () => '{"facts":[]}', async (comp: Comp) => comp, {
+    rewrite: async () => JSON.stringify({ "1": "Dishwasher to owner in nearly two decades, one restaurant standing." }),
+  });
+  assert.ok(COOK.includes(st2.comp.season_stats[0].line.replace(/\.$/, "")), st2.comp.season_stats[0].line);
 });
 
 test("orderClaims: a plain list followed by 'then a year building' is not an order claim; a 'then' sequence still is", () => {

@@ -585,7 +585,7 @@ export async function POST(req: Request): Promise<Response> {
       {
         comp,
         scouted: scouted ?? undefined,
-        ...(AUDIT ? { audit: { draft: draftComp, stage: stage && { claims: stage.claims, verify: stage.verify, rewrite: stage.rewrite, cut: stage.cut, filler: stage.filler, checkOk: stage.checkOk, calls: stage.calls, ms: stage.ms }, claimUsage, repairUsage, rewriteUsage } } : {}),
+        ...(AUDIT ? { audit: { draft: draftComp, stage: stage && { claims: stage.claims, verify: stage.verify, rewrite: stage.rewrite, cut: stage.cut, kept: stage.kept, filler: stage.filler, checkOk: stage.checkOk, calls: stage.calls, ms: stage.ms }, claimUsage, repairUsage, rewriteUsage } } : {}),
       },
       { status: 200 },
     );

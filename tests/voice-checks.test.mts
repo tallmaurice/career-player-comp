@@ -227,6 +227,16 @@ test("facts: a name or number in neither the résumé nor the report is flagged;
   assert.deepEqual(f("Deadline Whisperer 4242", true), ["4242"]); // a label gets the number check only
 });
 
+test("facts: a unit letter after a figure (781M, 129M+, 400K) is not a name (12/17 live)", () => {
+  const c = blank();
+  const resume = "Editor-in-Chief, Complex, 2020 to 2022\n- 781M+ pageviews in 2021; 366 stories, 129M pageviews; Barstool 400K uniques.";
+  const f = (t: string) => vc.inventedFacts(t, resume, c);
+  assert.deepEqual(f("Editor-in-Chief, 781M+ pageviews in 2021; refresh program reverses the decline."), []);
+  assert.deepEqual(f("366 stories and 129M pageviews, with 400K at Barstool."), []);
+  assert.deepEqual(f("You did 781M at Gannett."), ["Gannett"]); // a real unknown name still counts
+  assert.deepEqual(f("You did 999M pageviews."), ["999"]); // and an unknown figure
+});
+
 test("repair: a rewrite with an invented name goes back once; if it still fails the original text stays", async () => {
   const c = blank();
   c.card_summary = "Six outlets in fifteen years.";
