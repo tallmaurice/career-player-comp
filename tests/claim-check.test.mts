@@ -893,3 +893,14 @@ test("headline r5c: when every version is firm-flagged, the draft's first senten
   const k3 = cc.headlineKeep("screenshot_line", [ans], [{ s: 1, path: "screenshot_line", sentence: ans, claim: "x", span: "You tell people you have a plan", kind: "contradicted", ok: false, votes: 3 }]);
   assert.equal(k3.how, "empty");
 });
+
+test("sentenceSpans r5c: no split after 'St.' or an initial (nurse run 1 shipped a screenshot ending '...at St.')", () => {
+  const card = "From cardiac step-down at Ohio Valley Hospital to Director of Patient Operations at St. Brendan, with a 310-bed building to show for it. The ED wait fell from 4.1 hours to 2.9 and nurse turnover dropped from 24% to 15%.";
+  const got = vc.sentenceSpans(card).map((sp: { start: number; end: number }) => card.slice(sp.start, sp.end));
+  assert.deepEqual(got, ["From cardiac step-down at Ohio Valley Hospital to Director of Patient Operations at St. Brendan, with a 310-bed building to show for it.", "The ED wait fell from 4.1 hours to 2.9 and nurse turnover dropped from 24% to 15%."]);
+  const t = "You worked the U.S. Open desk with Dr. Ruiz. The No. 1 pick went early. No. That was it.";
+  assert.equal(vc.sentenceSpans(t).length, 4);
+  // A borrowed screenshot from that card takes the whole first sentence.
+  const k = cc.headlineKeep("screenshot_line", ["You say you run the whole thing."], [{ s: 1, path: "screenshot_line", sentence: "You say you run the whole thing.", claim: "x", span: "You say you run the whole thing", kind: "contradicted", ok: false, floor: true }], { path: "card_summary", text: card, others: [] });
+  assert.equal(k.text, got[0]);
+});

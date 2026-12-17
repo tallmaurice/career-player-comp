@@ -160,9 +160,10 @@ export function fileNo(comp: Pick<Comp, "player_name" | "archetype_title" | "ovr
   return `${nyYear(now)}-${String(1000 + (h % 9000))}`;
 }
 
-/** "0 pivots" -> "0", "1 employer" -> "1", "19 years" -> "19". A value that doesn't start with a number stays. */
+/** "0 pivots" -> "0", "1 employer" -> "1", "1 pivot (bedside nursing to operations)" -> "1": the leading number,
+ *  which is all the page and the card PNG print anyway. A value that doesn't start with a number stays. */
 export function bareNumber(v: string): string {
-  const m = /^\s*(\d+)\s*[A-Za-z][A-Za-z ]*$/.exec(String(v ?? ""));
+  const m = /^\s*(\d+)\b(?!\s*[-–—\/.,]\s*\d)/.exec(String(v ?? ""));
   return m ? m[1] : String(v ?? "").trim();
 }
 

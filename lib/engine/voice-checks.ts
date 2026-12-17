@@ -79,11 +79,15 @@ export function setAt(obj: unknown, path: string, value: string): void {
 // ---- Sentences and fields -----------------------------------------------------
 
 /** Sentence spans (exact offsets, so a passage is always a substring of the field). */
+const ABBREV = /(?:^|[\s(“"])(?:St|Ste|Dr|Mr|Mrs|Ms|Jr|Sr|Mt|Ft|Inc|Co|Corp|Ltd|vs|Gov|Sen|Rep|Gen|Lt|Col|Capt|Prof|Ave|Blvd|Dept|Univ|[A-Z])$|\.[A-Z]$/;
 export function sentenceSpans(text: string): Array<{ start: number; end: number }> {
   const spans: Array<{ start: number; end: number }> = [];
   const boundary = /[.!?]["”’)]?(?=\s+["“‘(]?[A-Z0-9])/g;
   let start = 0;
   for (let m = boundary.exec(text); m; m = boundary.exec(text)) {
+    // Not after an abbreviation or an initial: "St. Brendan", "Dr. Ruiz", "U.S. Open", "No. 1" (12/17 r5c: the
+    // nurse's screenshot shipped "...Director of Patient Operations at St." and the card began "Brendan, with").
+    if (m[0][0] === "." && (ABBREV.test(text.slice(Math.max(0, m.index - 6), m.index)) || (/\bNo$/.test(text.slice(0, m.index)) && /^\s+\d/.test(text.slice(m.index + 1))))) continue;
     const end = m.index + m[0].length;
     spans.push({ start, end });
     start = end;

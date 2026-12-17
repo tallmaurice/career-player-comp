@@ -119,5 +119,7 @@ test("finalizeFacts r5c: stat cells are bare numbers ('0 pivots' printed 'pivots
   assert.equal(bareNumber("19 years"), "19");
   assert.equal(bareNumber("2"), "2");
   assert.equal(bareNumber("none"), "none");
-  assert.equal(bareNumber("2 (media to software)"), "2 (media to software)");
+  // r5c run 1, the nurse: the page printed "01" but the raw value carried the prose.
+  assert.equal(bareNumber("1 pivot (bedside nursing to operations)"), "1");
+  assert.equal(bareNumber("3-4"), "3-4");
 });
