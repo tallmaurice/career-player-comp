@@ -16,6 +16,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import type { LandingProps } from "@/lib/types";
 import { useTilt } from "@/lib/useTilt";
 import HoursNote from "./HoursNote";
+import { EXAMPLES, gradeParts, type Example } from "@/lib/examples";
 
 // Shared "clickable home wordmark" affordance: strips button chrome, adds a
 // pointer cursor + a subtle hover so the top-left wordmark reads as a link back
@@ -30,25 +31,18 @@ const homeBtnStyle: CSSProperties = {
   cursor: "pointer",
 };
 
-// The grade rows in the sample card (Manu Ginóbili). Drives both artboards so
-// the four scouting categories stay in sync.
-const GRADES: {
-  label: string;
-  color: string;
-  width: string;
-  letter: string;
-  suffix: string;
-}[] = [
-  { label: "SCORING", color: "#bd5024", width: "70%", letter: "B", suffix: "" },
-  { label: "DEFENSE", color: "#356287", width: "62%", letter: "B", suffix: "−" },
-  { label: "PLAYMAKING", color: "#3a8054", width: "84%", letter: "A", suffix: "−" },
-  { label: "CULTURE", color: "#8f7220", width: "95%", letter: "A", suffix: "+" },
-];
 
-const SAMPLE_SUMMARY_DESKTOP =
-  "Comes off the bench because that is where the team needs him, not because he isn't a starter. Builds compounding value through repeat motions inside a system he didn't design.";
-const SAMPLE_SUMMARY_MOBILE =
-  "Comes off the bench because that is where the team needs him. Builds compounding value through repeat motions inside a system he didn't design.";
+
+const BADGE_COLORS = [["#bd5024","rgba(189,80,36,0.45)"],["#356287","rgba(54,98,135,0.5)"],["#3a8054","rgba(58,128,84,0.5)"]];
+const GRADE_META = [
+  { label: "SCORING", color: "#bd5024" },
+  { label: "DEFENSE", color: "#356287" },
+  { label: "PLAYMAKING", color: "#3a8054" },
+  { label: "CULTURE", color: "#8f7220" },
+];
+function gradesFor(ex: Example) {
+  return GRADE_META.map((m, i) => ({ ...m, ...gradeParts(ex.grades[i]) }));
+}
 
 export default function Landing({ onStart, onHome }: LandingProps) {
   // Live "N careers scouted" social proof. Fetched client-side from /api/scouted
@@ -56,6 +50,7 @@ export default function Landing({ onStart, onHome }: LandingProps) {
   // positive total comes back, so the line is hidden at 0 or on any fetch failure
   // — the hero never shows a placeholder or a zero.
   const [scouted, setScouted] = useState<number | null>(null);
+
   useEffect(() => {
     let live = true;
     fetch("/api/scouted")
@@ -97,6 +92,8 @@ function LandingDesktop({
   onHome,
   scouted,
 }: LandingProps & { scouted: number | null }) {
+  const [exIdx, setExIdx] = useState(0);
+  const ex = EXAMPLES[exIdx];
   return (
     <div
       className="cpc-landing-desktop paper-bg"
@@ -298,7 +295,7 @@ function LandingDesktop({
             justifyContent: "center",
           }}
         >
-          <SampleCardDesktop />
+          <ExampleColumn ex={ex} idx={exIdx} setIdx={setExIdx}><SampleCardDesktop ex={ex} /></ExampleColumn>
         </div>
       </div>
 
@@ -355,7 +352,8 @@ function HonestStat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function SampleCardDesktop() {
+function SampleCardDesktop({ ex }: { ex: Example }) {
+  const GR = gradesFor(ex);
   const { wrapRef, cardRef } = useTilt();
   return (
     <div className="tilt-wrap" ref={wrapRef}>
@@ -366,7 +364,7 @@ function SampleCardDesktop() {
       >
       <div className="stamp">
         <span className="dept">SCOUTING DEPT.</span>
-        <span className="cls">CLASS B · SAMPLE</span>
+        <span className="cls">EXAMPLE</span>
       </div>
       <div
         style={{
@@ -379,7 +377,7 @@ function SampleCardDesktop() {
         [ SCOUTING REPORT ]
       </div>
       <div className="file-no" style={{ marginBottom: "18px" }}>
-        FILE No. 2026-4471
+        FILE No. {ex.fileNo}
       </div>
       <div
         style={{
@@ -390,7 +388,7 @@ function SampleCardDesktop() {
           marginBottom: "8px",
         }}
       >
-        Manu Gin&oacute;bili
+        {ex.comp}
       </div>
       <div
         style={{
@@ -400,7 +398,7 @@ function SampleCardDesktop() {
           marginBottom: "18px",
         }}
       >
-        SHOOTING GUARD &middot; 2000s&ndash;2010s
+        {ex.position}
       </div>
       <div
         style={{
@@ -411,7 +409,7 @@ function SampleCardDesktop() {
           marginBottom: "14px",
         }}
       >
-        The Sixth-Man Operator
+        {ex.archetype}
       </div>
       <div
         style={{
@@ -428,9 +426,9 @@ function SampleCardDesktop() {
           flexWrap: "wrap",
         }}
       >
-        <CardBadge label="CLUTCH MERCHANT" color="#bd5024" borderColor="rgba(189,80,36,0.45)" />
-        <CardBadge label="QUIET LEADER" color="#356287" borderColor="rgba(54,98,135,0.5)" />
-        <CardBadge label="ROLE CLARITY" color="#3a8054" borderColor="rgba(58,128,84,0.5)" />
+        {ex.badges.map((b, i) => (
+          <CardBadge key={b} label={b.toUpperCase()} color={BADGE_COLORS[i % 3][0]} borderColor={BADGE_COLORS[i % 3][1]} />
+        ))}
       </div>
       <div
         style={{
@@ -439,7 +437,7 @@ function SampleCardDesktop() {
           marginBottom: "16px",
         }}
       >
-        {SAMPLE_SUMMARY_DESKTOP}
+        {ex.summary}
       </div>
       <div
         style={{
@@ -449,7 +447,7 @@ function SampleCardDesktop() {
         }}
       />
       <div style={{ marginBottom: "14px" }}>
-        {GRADES.map((g, i) => (
+        {GR.map((g, i) => (
           <div
             key={g.label}
             style={{
@@ -459,7 +457,7 @@ function SampleCardDesktop() {
               alignItems: "center",
               padding: "7px 0",
               borderBottom:
-                i < GRADES.length - 1
+                i < GR.length - 1
                   ? "1px solid rgba(33,30,23,0.08)"
                   : undefined,
             }}
@@ -507,15 +505,74 @@ function SampleCardDesktop() {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(4,1fr)",
+          gridTemplateColumns: "repeat(3,1fr)",
           gap: "10px",
         }}
       >
-        <CardStat label="SEASONS" value="12" />
-        <CardStat label="TEAMS" value="02" />
-        <CardStat label="PIVOTS" value="01" />
-        <CardStat label="STATUS" value="RFA" valueColor="#2f6043" />
+        <CardStat label="OVR" value={String(ex.ovr)} />
+        <CardStat label="POT" value={String(ex.pot)} />
+        <CardStat label="STATUS" value={ex.status} valueColor="#2f6043" />
       </div>
+      </div>
+    </div>
+  );
+}
+
+function ExampleColumn({
+  ex,
+  idx,
+  setIdx,
+  children,
+}: {
+  ex: Example;
+  idx: number;
+  setIdx: (i: number) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "stretch", gap: "14px" }}>
+      <div
+        style={{
+          font: "500 12px var(--font-mono)",
+          letterSpacing: "0.16em",
+          color: "#6b655a",
+          textTransform: "uppercase",
+        }}
+      >
+        Scouted from: {ex.role}
+      </div>
+      {children}
+      <div
+        style={{
+          font: "400 12px/1.5 var(--font-body)",
+          color: "#6b655a",
+        }}
+      >
+        Source: {ex.source}. An example report; the quiz answers were chosen for the role.
+      </div>
+      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }} role="tablist" aria-label="Example reports">
+        {EXAMPLES.map((e, i) => (
+          <button
+            key={e.slug}
+            type="button"
+            role="tab"
+            aria-selected={i === idx}
+            onClick={() => setIdx(i)}
+            style={{
+              font: "500 12px var(--font-mono)",
+              letterSpacing: "0.1em",
+              textTransform: "uppercase",
+              padding: "8px 10px",
+              borderRadius: "3px",
+              cursor: "pointer",
+              border: `1px solid ${i === idx ? "#2f6043" : "rgba(33,30,23,0.25)"}`,
+              background: i === idx ? "#2f6043" : "transparent",
+              color: i === idx ? "#f1ece0" : "#4a463d",
+            }}
+          >
+            {e.role.split(",")[0]}
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -581,6 +638,8 @@ function LandingMobile({
   onHome,
   scouted,
 }: LandingProps & { scouted: number | null }) {
+  const [exIdx, setExIdx] = useState(0);
+  const ex = EXAMPLES[exIdx];
   return (
     <div
       className="cpc-landing-mobile paper-bg"
@@ -676,7 +735,7 @@ function LandingMobile({
       <div
         style={{ padding: "0 22px 22px", position: "relative", zIndex: 1 }}
       >
-        <SampleCardMobile />
+        <ExampleColumn ex={ex} idx={exIdx} setIdx={setExIdx}><SampleCardMobile ex={ex} /></ExampleColumn>
       </div>
 
       {/* CTA */}
@@ -729,7 +788,8 @@ function LandingMobile({
   );
 }
 
-function SampleCardMobile() {
+function SampleCardMobile({ ex }: { ex: Example }) {
+  const GR = gradesFor(ex);
   const { wrapRef, cardRef } = useTilt();
   return (
     <div className="tilt-wrap" ref={wrapRef}>
@@ -743,7 +803,7 @@ function SampleCardMobile() {
         style={{ position: "relative", top: "auto", right: "auto", display: "inline-block", marginBottom: "14px" }}
       >
         <span className="dept">SCOUTING DEPT.</span>
-        <span className="cls">SAMPLE</span>
+        <span className="cls">EXAMPLE</span>
       </div>
       <div
         style={{
@@ -759,7 +819,7 @@ function SampleCardMobile() {
         className="file-no"
         style={{ marginBottom: "14px", fontSize: "12px" }}
       >
-        FILE No. 2026-4471
+        FILE No. {ex.fileNo}
       </div>
       <div
         style={{
@@ -769,7 +829,7 @@ function SampleCardMobile() {
           marginBottom: "6px",
         }}
       >
-        Manu Gin&oacute;bili
+        {ex.comp}
       </div>
       <div
         style={{
@@ -779,7 +839,7 @@ function SampleCardMobile() {
           marginBottom: "14px",
         }}
       >
-        SHOOTING GUARD &middot; 2000s&ndash;2010s
+        {ex.position}
       </div>
       <div
         style={{
@@ -790,7 +850,7 @@ function SampleCardMobile() {
           marginBottom: "12px",
         }}
       >
-        The Sixth-Man Operator
+        {ex.archetype}
       </div>
       <div
         style={{
@@ -807,9 +867,9 @@ function SampleCardMobile() {
           flexWrap: "wrap",
         }}
       >
-        <CardBadgeMobile label="CLUTCH" color="#bd5024" borderColor="rgba(189,80,36,0.45)" />
-        <CardBadgeMobile label="QUIET LEADER" color="#356287" borderColor="rgba(54,98,135,0.5)" />
-        <CardBadgeMobile label="ROLE CLARITY" color="#3a8054" borderColor="rgba(58,128,84,0.5)" />
+        {ex.badges.map((b, i) => (
+          <CardBadgeMobile key={b} label={b.toUpperCase()} color={BADGE_COLORS[i % 3][0]} borderColor={BADGE_COLORS[i % 3][1]} />
+        ))}
       </div>
       <div
         style={{
@@ -818,7 +878,7 @@ function SampleCardMobile() {
           marginBottom: "14px",
         }}
       >
-        {SAMPLE_SUMMARY_MOBILE}
+        {ex.summary}
       </div>
       <div
         style={{
@@ -828,7 +888,7 @@ function SampleCardMobile() {
         }}
       />
       <div style={{ marginBottom: "12px" }}>
-        {GRADES.map((g, i) => (
+        {GR.map((g, i) => (
           <div
             key={g.label}
             style={{
@@ -838,7 +898,7 @@ function SampleCardMobile() {
               alignItems: "center",
               padding: "5px 0",
               borderBottom:
-                i < GRADES.length - 1
+                i < GR.length - 1
                   ? "1px solid rgba(33,30,23,0.08)"
                   : undefined,
             }}
@@ -886,14 +946,13 @@ function SampleCardMobile() {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(4,1fr)",
+          gridTemplateColumns: "repeat(3,1fr)",
           gap: "6px",
         }}
       >
-        <CardStatMobile label="SEAS" value="12" />
-        <CardStatMobile label="TEAMS" value="02" />
-        <CardStatMobile label="PIVOTS" value="01" />
-        <CardStatMobile label="STATUS" value="RFA" valueColor="#2f6043" />
+        <CardStatMobile label="OVR" value={String(ex.ovr)} />
+        <CardStatMobile label="POT" value={String(ex.pot)} />
+        <CardStatMobile label="STATUS" value={ex.status} valueColor="#2f6043" />
       </div>
       </div>
     </div>
