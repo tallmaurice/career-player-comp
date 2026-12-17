@@ -131,6 +131,7 @@ export function draftSlot(pick: string): DraftSlot | null {
 // "late second", "early round 2", "mid-first", "late in the second round", "first round", "lottery".
 const SLOT_WORDS = /\b(?:(early|mid|middle|late)(?:[\s-]+in)?(?:[\s-]+the)?[\s-]+(?:(first|second|1st|2nd)(?:[\s-]+round)?|round[\s-]+(1|2|one|two))|(first|second)[\s-]+round|lottery)\b/gi;
 
+const NEGATED = /\b(?:not|no|never|nothing|isn['’]t|wasn['’]t|short of|instead of|rather than|far from|without)\b[^.;,:]*$/i;
 /** Round words in a draft note that disagree with the pick number. */
 export function draftNoteClash(note: string, pick: string): string[] {
   const slot = draftSlot(pick);
@@ -142,6 +143,9 @@ export function draftNoteClash(note: string, pick: string): string[] {
     const r = /^(?:first|1st|1|one)$/.test(word) ? 1 : /^(?:second|2nd|2|two)$/.test(word) ? 2 : slot.round;
     const band = m[1] ? (m[1].toLowerCase() === "middle" ? "mid" : m[1].toLowerCase()) : slot.band;
     const lottery = /lottery/i.test(m[0]) && slot.n > 14;
+    // A round the note rules out isn't a clash: "nothing about it says first round" was rewritten to "nothing about
+    // it says mid second ... so mid second round" (12/17 r5c teacher).
+    if (NEGATED.test(note.slice(Math.max(0, m.index! - 40), m.index!))) continue;
     if (r !== slot.round || band !== slot.band || lottery) out.push(m[0]);
   }
   return out;

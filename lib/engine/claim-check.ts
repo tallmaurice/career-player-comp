@@ -623,7 +623,11 @@ export function applyRewrites(comp: Comp, units: RewriteUnit[], reply: string, c
     if (badge) {
       const o = (v ?? {}) as { label?: unknown; earned_by?: unknown };
       if (typeof o.label !== "string" || typeof o.earned_by !== "string" || !o.label.trim() || !o.earned_by.trim()) { rejected[u.id] = "missing"; continue; }
-      parts.push({ path: `badges.${badge[1]}.label`, text: o.label.trim(), label: true }, { path: `badges.${badge[1]}.earned_by`, text: o.earned_by.trim(), label: false });
+      let label = o.label.trim();
+      // Never two badges with one name (12/17 r5c: the cook's rewrite named badge 3 "Prep List Poet", badge 2's
+      // label). A clash takes its label from its own earned_by, the way the backstop names a badge.
+      if (out.badges.some((b, i) => i !== Number(badge[1]) && norm(b.label) === norm(label))) label = titleCase((o.earned_by.match(/[A-Za-z0-9'’-]+/g) ?? []).slice(0, 4).join(" "));
+      parts.push({ path: `badges.${badge[1]}.label`, text: label, label: true }, { path: `badges.${badge[1]}.earned_by`, text: o.earned_by.trim(), label: false });
     } else {
       if (typeof v !== "string" || !v.trim()) { rejected[u.id] = "missing"; continue; }
       parts.push({ path: u.path, text: v.trim().replace(/\s*\n+\s*/g, " "), label: false });

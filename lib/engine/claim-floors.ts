@@ -239,7 +239,11 @@ const REVERSALS: Array<{ answer: RegExp; bad: RegExp[] }> = [
   {
     // "They think I run more than I do": others think it; the person does not claim it.
     answer: /think I run more than I do/i,
-    bad: [/\byou (?:say|claim|think|insist|believe)\s+you run (?:more|the whole|everything)\b/i, /\bself-report says you run more\b/i],
+    bad: [/\byou (?:say|claim|think|insist|believe)\s+you run (?:more|the whole|everything)\b/i, /\bself-report says you run more\b/i,
+      // 12/17 r5c: "You say you're the one who runs the place" (screenshot), "You think the credit lands on you for
+      // more than you did" (report). Others overrate her; she doesn't.
+      /\byou (?:say|claim|think|insist|believe|tell people)\s+you(?:['’]re| are)\s+(?:the one|the person|who)\b[^.]{0,12}\bruns?\b/i,
+      /\byou think\b[^.]{0,40}\bmore than you (?:do|did)\b/i],
   },
   {
     // "They think I have a plan, I'm improvising": the person says improvising; others see a plan.
@@ -378,6 +382,10 @@ export function numberTokens(text: string): NumberToken[] {
   // "from twenty-four to fifteen percent": the first figure is a percentage too.
   for (let i = out.length - 2; i >= 0; i--) {
     if (!out[i].pct && out[i + 1].pct && /^\s*(?:to|and|or|-|–|through)\s*$/i.test(text.slice(out[i].end, out[i + 1].at))) out[i].pct = true;
+  }
+  // "from 24 percent to 15": the second one too (12/17 r5c: the nurse's right "24 percent to 15" was cut on "15").
+  for (let i = 0; i < out.length - 1; i++) {
+    if (out[i].pct && !out[i + 1].pct && !out[i + 1].year && /^\s*(?:to|and|or|-|–|through)\s*$/i.test(text.slice(out[i].end, out[i + 1].at)) && !/^\s*[A-Za-z]/.test(text.slice(out[i + 1].end).replace(/^\s*(?:percent\b|%)/i, "")) ) out[i + 1].pct = true;
   }
   return out;
 }

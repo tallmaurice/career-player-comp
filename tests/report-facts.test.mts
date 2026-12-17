@@ -123,3 +123,11 @@ test("finalizeFacts r5c: stat cells are bare numbers ('0 pivots' printed 'pivots
   assert.equal(bareNumber("1 pivot (bedside nursing to operations)"), "1");
   assert.equal(bareNumber("3-4"), "3-4");
 });
+
+test("finalizeFacts r5c: a round the note rules out is left alone (teacher: 'nothing about it says first round')", () => {
+  const note = "Entered as a middle school science teacher with a DePaul master's, nothing about it says first round, and a slow first climb into design, so mid second round.";
+  const out = finalizeFacts(comp({ draft: { pick: "46th overall (Round 2)", note } }), "", NOW) as { draft: { note: string; pick: string } };
+  assert.equal(out.draft.note, note);
+  const out2 = finalizeFacts(comp({ draft: { pick: "46th overall (Round 2)", note: "A strong start, so late first round." } }), "", NOW) as { draft: { note: string } };
+  assert.equal(out2.draft.note, "A strong start, so mid second.");
+});

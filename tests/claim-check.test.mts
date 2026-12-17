@@ -928,3 +928,28 @@ test("headline r5c run 2: the cook's draft carries a three-read reversed-answer 
   assert.deepEqual(vc.inventedFacts("Built on your grandmother's Sonoran recipes, and Andre Miller never needed a highlight reel.", COOK + "\nrecipes from Sonora", { player_name: "Andre Miller" }), []);
   assert.deepEqual(vc.inventedFacts("A Gannett-style chain bought it.", COOK, { player_name: "Andre Miller" }), ["Gannett-style"]);
 });
+
+test("r5c final run, nurse: the right '24 percent to 15' isn't cut on '15'; the two turned-around answers are caught", () => {
+  const NURSE = "Nurse Manager, Medical-Surgical Unit, St. Brendan Regional Medical Center, 2017 to 2021\n- Reduced nurse turnover on the unit from 24% to 15%.";
+  const c = blank();
+  c.full_report = "You went floor nurse on cardiac step-down, precepted new graduate nurses, then took the medical-surgical unit and cut turnover from 24 percent to 15.";
+  assert.deepEqual(numsOf(c, NURSE), []);
+  c.full_report = "You cut turnover from 24 percent to 12.";
+  assert.deepEqual(numsOf(c, NURSE).map((r: Comp) => r.span), ["12"]);
+  const a = blank();
+  a.screenshot_line = "You say you're the one who runs the place, but the tape reads like a director who makes six managers feel like they run it, and the ER wait got shorter anyway.";
+  a.full_report = "You think the credit lands on you for more than you did, and the scout reads it the other way around.";
+  a.why_this_player = "Gasol made a bigger star look like the whole plan, and you still say people think you run more than you do.";
+  assert.deepEqual(fl.answerClaims(a, { q6: "They think I run more than I do" }, cc.claimSentences(a)).map((r: Comp) => r.path).sort(), ["full_report", "screenshot_line"]);
+});
+
+test("applyRewrites r5c: a rewritten badge never takes another badge's label (cook final run: two 'Prep List Poet')", () => {
+  const c = blank();
+  c.badges[1].label = "Prep List Poet";
+  const units = cc.rewriteUnits(c, [{ path: "badges.2.earned_by", text: c.badges[2].earned_by, why: "y" }]);
+  const reply = JSON.stringify({ [units[0].id]: { label: "Prep List Poet", earned_by: "Wrote the prep lists at The Copper Table and trained new line cooks on a line doing 120 covers a night" } });
+  const r = cc.applyRewrites(c, units, reply, COOK);
+  assert.deepEqual(r.applied, [units[0].id]);
+  assert.equal(r.comp.badges[2].label, "Wrote the Prep Lists");
+  assert.equal(r.comp.badges[1].label, "Prep List Poet");
+});
