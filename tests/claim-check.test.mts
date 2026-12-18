@@ -962,3 +962,14 @@ test("numberClaims r5c final run, teacher: 'nine of them' after 'Thirteen years'
   c.full_report = "Thirteen years in total, twenty of them at Roosevelt Middle School.";
   assert.deepEqual(numsOf(c, T).map((r: Comp) => r.span), ["twenty years"]);
 });
+
+test("answerClaims r5c final run, cook: three more ways of turning 'They think I have a plan, I'm improvising' around; the faithful lines pass", () => {
+  const c = blank();
+  c.screenshot_line = "You have climbed from pizzeria dishwasher to owner and still describe every rung as a plan, and the quiz answer says you are improvising.";
+  c.badges[2].earned_by = "Says there's a plan, but the record reads like a cook who finds the menu on the fly and writes it down later";
+  c.full_report = "You may think of yourself as the one with the plan, but the tape suggests a cook who keeps finding the plan mid-service.";
+  c.card_summary = "Everyone assumes there's a plan, and the quiz answer reads like a cook tasting the sauce mid-service.";
+  c.why_this_player = "Conley stayed quiet and dependable, and by your own answer the nights are improvised.";
+  const got = fl.answerClaims(c, { q6: "They think I have a plan, I'm improvising" }, cc.claimSentences(c)).map((r: Comp) => r.path).sort();
+  assert.deepEqual(got, ["badges.2.earned_by", "full_report", "screenshot_line"]);
+});

@@ -248,7 +248,12 @@ const REVERSALS: Array<{ answer: RegExp; bad: RegExp[] }> = [
   {
     // "They think I have a plan, I'm improvising": the person says improvising; others see a plan.
     answer: /think I have a plan, I'm improvising/i,
-    bad: [/\bcalls? (?:it|the \w+) a plan\b/i, /\byou (?:describe|call|frame|pitch|sell)\b[^.]{0,40}\bas a plan\b/i, /\byou (?:say|claim|insist)\b[^.]{0,20}\b(?:planned|a plan|the plan)\b/i, /\bself-image\b[^.]{0,30}\b(?:strategist|planner)\b/i, /\byour confidence says you planned\b/i],
+    bad: [
+      // 12/17 r5c final run (cook): "still describe every rung as a plan" (screenshot), "Says there's a plan" (badge),
+      // "You may think of yourself as the one with the plan" (report).
+      /\bdescrib\w*\b[^.]{0,40}\bas (?:a|the|your) plan\b/i, /\bsays?\s+(?:there['’]s|there is|he has|she has|you have|they have|it['’]s)\s+(?:a|the) plan\b/i,
+      /\byou (?:may |might |probably )?(?:think|see) of yourself as\b[^.]{0,30}\bplan\b/i,
+      /\bcalls? (?:it|the \w+) a plan\b/i, /\byou (?:describe|call|frame|pitch|sell)\b[^.]{0,40}\bas a plan\b/i, /\byou (?:say|claim|insist)\b[^.]{0,20}\b(?:planned|a plan|the plan)\b/i, /\bself-image\b[^.]{0,30}\b(?:strategist|planner)\b/i, /\byour confidence says you planned\b/i],
   },
   {
     answer: /think I'm chill, I'm keeping score/i,
