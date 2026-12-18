@@ -13,6 +13,7 @@ import type { Comp, QuizAnswers } from "@/lib/types";
 import { todayLine, careerSpanLine } from "./index";
 import { sentenceSpans, getAt, setAt, personPaths, prosePaths, inventedFacts, type RepairItem } from "./voice-checks";
 import { QUESTIONS } from "@/lib/types";
+import { careerYears, numberWord, statusForOvr, descriptorTierClash, TIER_FALLBACK, tierFamily } from "./report-facts";
 import { durationClaims, answerClaims, numberClaims, fillerHits, roles } from "./claim-floors";
 import { playerClaims } from "./player-facts";
 
@@ -377,6 +378,56 @@ export function headlineKeep(path: string, versions: string[], records: ClaimRec
   return { text: "", how: "empty", from: -1 };
 }
 
+// ---- Never-empty fallback (12/17 r7) -----------------------------------------------
+
+export const HEADLINE_PATHS = ["screenshot_line", "card_summary", "ovr_rationale", "front_office_fit", "why_this_player", "contract.descriptor", "draft.note"] as const;
+
+/** The first and latest dated roles, how many employers, and the career length, from the résumé alone. */
+export function resumeFacts(careerText: string, now: Date = new Date()): { years: number | null; first: { title: string; org: string } | null; latest: { title: string; org: string } | null; employers: number; firstYear: number | null } {
+  const split = (head: string) => {
+    const bar = head.includes("|");
+    const parts = (bar ? head.split("|") : head.split(",")).map((x) => x.trim()).filter(Boolean);
+    const title = parts[0] ?? "";
+    const org = (bar ? parts[1] : parts.slice(1).find((x) => !/^then\b/i.test(x))) ?? "";
+    return { title, org: org.replace(/\s*\(.*?\)\s*$/, "").trim() };
+  };
+  const rs = roles(careerText, now);
+  const parsed = rs.map((r) => ({ ...split(r.text), year: Math.floor(r.start) })).filter((r) => r.title);
+  const orgs = new Set(parsed.map((r) => norm(r.org)).filter(Boolean));
+  const cy = careerYears(careerText, now);
+  return { years: cy ? cy.years : null, first: parsed[0] ?? null, latest: parsed[parsed.length - 1] ?? null, employers: orgs.size, firstYear: parsed[0]?.year ?? null };
+}
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** One plain, true sentence for a blank headline field, shaped for it. Only the résumé's career length, its first
+ *  and latest dated roles and its employer count go in; no adjectives. With none of those it says the comp's OVR
+ *  band (the same wording as STATUS); with no OVR either, a flat line. Never an empty string. */
+export function neverEmpty(path: string, comp: Comp, careerText: string, now: Date = new Date()): string {
+  const f = resumeFacts(careerText, now);
+  const at = (r: { title: string; org: string }) => (r.org ? `${r.title} at ${r.org}` : r.title);
+  const span = f.years ? `${numberWord(f.years)} seasons` : null;
+  const arc = f.first && f.latest && (f.first.title !== f.latest.title || f.first.org !== f.latest.org) ? `from ${at(f.first)} to ${at(f.latest)}` : f.latest ? `as ${at(f.latest)}` : null;
+  const emp = f.employers >= 2 ? `${numberWord(f.employers)} employers` : null;
+  const name = String(comp.player_name ?? "").trim();
+  const band = typeof comp.ovr === "number" ? `An overall of ${comp.ovr} puts this career in the ${statusForOvr(comp.ovr)} band.` : "";
+  const flat = "This report rates the career on the résumé as written.";
+  const plain = (withEmp: boolean) => [span, arc].filter(Boolean).join(" ") + (withEmp && emp ? `, across ${emp}` : "");
+  let out = "";
+  switch (path) {
+    case "ovr_rationale": { const b = plain(true); out = b ? `${cap(b)}.` : ""; break; }
+    case "screenshot_line": out = arc ? `${cap(arc)}${span ? `, in ${span}` : ""}.` : span ? `${cap(span)} on the résumé.` : ""; break;
+    case "card_summary": out = span || arc ? `${cap([span, emp ? `across ${emp}` : ""].filter(Boolean).join(" ") || arc!)}${span && arc ? `, ${arc}` : ""}.` : ""; break;
+    case "why_this_player": { const b = plain(false); out = b ? `${name ? `${name} is the comp for a career of ` : "The comp fits a career of "}${b}.` : ""; break; }
+    case "front_office_fit": { const b = plain(true); out = b ? `A front office reads ${b}.` : ""; break; }
+    case "contract.descriptor": out = span ? `${cap(span)} of work${arc ? ` ${arc}` : ""}.` : arc ? `A career ${arc}.` : ""; if (out && descriptorTierClash(out, comp.ovr ?? 0).length) out = ""; break;
+    case "draft.note": out = f.first ? `The first dated role on the résumé is ${at(f.first)}${f.firstYear ? `, from ${f.firstYear}` : ""}.` : ""; break;
+  }
+  if (out) return out;
+  if (path === "contract.descriptor" && typeof comp.ovr === "number") return TIER_FALLBACK[tierFamily(statusForOvr(comp.ovr))];
+  return band || flat;
+}
+
 /** Two badge names that say the same thing: equal once lowercased, or sharing at least 70% of their words once
  *  stopwords and units are out (12/17 r6 nurse: "Cut The ED Wait 4.1 To 2.9" and "Cut ED Wait From 4.1 To 2.9
  *  Hours" on one report). */
@@ -418,7 +469,7 @@ const titleCase = (t: string) => t.split(/\s+/).map((w) => (w.length > 3 || /^\d
  *  loses the one (paragraph breaks stay); a strengths or weaknesses entry is dropped while another is left;
  *  a field left with nothing gets the résumé's own closest bullet (a badge whose label had to go too gets a
  *  label made from that bullet). No stock lines. Returns what was cut, for the log. */
-export function backstopClaims(comp: Comp, records: ClaimRecord[], careerText = "", earlier: Comp[] = []): { comp: Comp; cut: Array<{ path: string; text: string; why: string }>; kept: Array<{ path: string; text: string; why: string }> } {
+export function backstopClaims(comp: Comp, records: ClaimRecord[], careerText = "", earlier: Comp[] = [], now: Date = new Date()): { comp: Comp; cut: Array<{ path: string; text: string; why: string }>; kept: Array<{ path: string; text: string; why: string }> } {
   const out = structuredClone(comp);
   const cut = survivors(out, records);
   const kept: Array<{ path: string; text: string; why: string }> = [];
@@ -484,6 +535,15 @@ export function backstopClaims(comp: Comp, records: ClaimRecord[], careerText = 
     if (!drop[k].size) continue;
     const left = out[k].filter((_, i) => !drop[k].has(i));
     out[k] = left.length ? left : out[k].slice(0, 1).map((t, i) => factLine(out, `${k}.${i}`, t, careerText) ?? t);
+  }
+  // Never-empty floor (12/17 r7): a headline field that is still blank after every step gets one plain sentence
+  // built from the résumé's own facts. Runs last so nothing above can undo it.
+  for (const path of HEADLINE_PATHS) {
+    if ((path === "contract.descriptor" && !out.contract) || (path === "draft.note" && !out.draft)) continue;
+    if (String(getAt(out, path) ?? "").trim()) continue;
+    const text = neverEmpty(path, out, careerText, now);
+    setAt(out, path, text);
+    kept.push({ path, text, why: "every version was cut or left blank; filled with a plain sentence built from the résumé's facts" });
   }
   for (const i of dedupeBadges(out, records, earlier)) kept.push({ path: `badges.${i}.label`, text: out.badges[i].label, why: "renamed: its name nearly matched another badge's" });
   return { comp: out, cut, kept };
@@ -736,7 +796,7 @@ export type ClaimStage = {
 const key = (path: string, text: string) => `${path}\u0000${norm(text)}`;
 
 /** Every code floor, run over some of the comp's sentences. */
-function floors(comp: Comp, careerText: string, answers: Partial<QuizAnswers>, only?: Set<string>): ClaimRecord[] {
+export function floors(comp: Comp, careerText: string, answers: Partial<QuizAnswers>, only?: Set<string>): ClaimRecord[] {
   const sents = claimSentences(comp).filter((x) => !only || only.has(key(x.path, x.text)));
   const inScope = (r: ClaimRecord) => !only || only.has(key(r.path, r.sentence));
   return [

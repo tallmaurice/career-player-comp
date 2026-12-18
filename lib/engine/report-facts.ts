@@ -84,7 +84,7 @@ const TIER_WORDS: Array<[string, RegExp]> = [
   ["role", /\brole[\s-]+player\b/i],
   ["min", /\b(?:veteran[\s-]+minimum|vet[\s-]+min(?:imum)?|minimum[\s-]+(?:deal|contract)|prove-?\s?it|rookie[\s-]+scale)\b/i],
 ];
-const tierFamily = (status: string): string =>
+export const tierFamily = (status: string): string =>
   /max/i.test(status) ? "max" : /starter/i.test(status) ? "starter" : /mid/i.test(status) ? "mid" : /role/i.test(status) ? "role" : "min";
 
 /** The tier words in `descriptor` that name a tier other than the STATUS for this OVR. */
@@ -98,7 +98,7 @@ export function descriptorTierClash(descriptor: string, ovr: number): string[] {
   return out;
 }
 
-const TIER_FALLBACK: Record<string, string> = {
+export const TIER_FALLBACK: Record<string, string> = {
   max: "Top-of-the-market money for a career that earned it",
   starter: "A starter's deal for a career that has held its spot",
   mid: "A mid-level deal for steady work",
