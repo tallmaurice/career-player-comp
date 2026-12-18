@@ -64,7 +64,7 @@ test("resumeFacts: first and latest roles, employer count, career years", () => 
 });
 
 test("the r7 RATIONALE example sentence", () => {
-  assert.equal(cc.neverEmpty("ovr_rationale", blank(), COOK, NOW), "Eighteen seasons from Dishwasher at Luigi's Pizzeria to Owner and Chef at Casa Ruiz, across four employers.");
+  assert.equal(cc.neverEmpty("ovr_rationale", blank(), COOK, NOW), "Eighteen seasons on the résumé across four employers, starting as Dishwasher at Luigi's Pizzeria, latest as Owner and Chef at Casa Ruiz.");
 });
 
 for (const path of HEAD) {
@@ -107,7 +107,7 @@ test("never-empty: a résumé with no dates still gives a non-empty sentence in 
 
 test("never-empty: one dated role, one employer", () => {
   const one = "Head Baker, Corner Loaf, Austin TX, 2020 to present";
-  assert.equal(cc.neverEmpty("ovr_rationale", blank(), one, NOW), "Six seasons as Head Baker at Corner Loaf.");
+  assert.equal(cc.neverEmpty("ovr_rationale", blank(), one, NOW), "Six seasons on the résumé, as Head Baker at Corner Loaf.");
 });
 
 test("runClaimStage, the r7 cook case: flagged RATIONALE, rewrite cut again, ends non-empty and clean", async () => {
@@ -134,7 +134,7 @@ test("runClaimStage, the r7 cook case: flagged RATIONALE, rewrite cut again, end
   assert.equal(asked, 1);
   const text = st.comp.ovr_rationale as string;
   assert.ok(text.trim().length > 10, "RATIONALE is empty");
-  assert.match(text, /Dishwasher at Luigi's Pizzeria to Owner and Chef at Casa Ruiz/);
+  assert.match(text, /starting as Dishwasher at Luigi's Pizzeria, latest as Owner and Chef at Casa Ruiz/);
   assert.deepEqual(floorHits(st.comp, "ovr_rationale", COOK), []);
   assert.ok(st.kept.some((k: Comp) => k.path === "ovr_rationale" && /plain sentence/.test(k.why)));
   for (const p of HEAD) assert.ok(val(st.comp, p).trim(), `${p} empty`);

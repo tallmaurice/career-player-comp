@@ -406,21 +406,26 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export function neverEmpty(path: string, comp: Comp, careerText: string, now: Date = new Date()): string {
   const f = resumeFacts(careerText, now);
   const at = (r: { title: string; org: string }) => (r.org ? `${r.title} at ${r.org}` : r.title);
-  const span = f.years ? `${numberWord(f.years)} seasons` : null;
-  const arc = f.first && f.latest && (f.first.title !== f.latest.title || f.first.org !== f.latest.org) ? `from ${at(f.first)} to ${at(f.latest)}` : f.latest ? `as ${at(f.latest)}` : null;
+  // The span is the whole career and the roles are its ends, said apart: "eighteen seasons from dishwasher to
+  // owner" reads as the climb's length, which can be wrong (12/17 r7 cook: that climb was 11 years).
+  const span = f.years ? `${numberWord(f.years)} seasons on the résumé` : null;
+  const arc = f.first && f.latest && (f.first.title !== f.latest.title || f.first.org !== f.latest.org) ? `starting as ${at(f.first)}, latest as ${at(f.latest)}` : f.latest ? `as ${at(f.latest)}` : null;
   const emp = f.employers >= 2 ? `${numberWord(f.employers)} employers` : null;
   const name = String(comp.player_name ?? "").trim();
   const band = typeof comp.ovr === "number" ? `An overall of ${comp.ovr} puts this career in the ${statusForOvr(comp.ovr)} band.` : "";
   const flat = "This report rates the career on the résumé as written.";
-  const plain = (withEmp: boolean) => [span, arc].filter(Boolean).join(" ") + (withEmp && emp ? `, across ${emp}` : "");
+  const plain = (withEmp: boolean) => {
+    const head = [span, withEmp && emp ? `across ${emp}` : ""].filter(Boolean).join(" ");
+    return head && arc ? `${head}, ${arc}` : head || arc || "";
+  };
   let out = "";
   switch (path) {
     case "ovr_rationale": { const b = plain(true); out = b ? `${cap(b)}.` : ""; break; }
-    case "screenshot_line": out = arc ? `${cap(arc)}${span ? `, in ${span}` : ""}.` : span ? `${cap(span)} on the résumé.` : ""; break;
-    case "card_summary": out = span || arc ? `${cap([span, emp ? `across ${emp}` : ""].filter(Boolean).join(" ") || arc!)}${span && arc ? `, ${arc}` : ""}.` : ""; break;
+    case "screenshot_line": out = arc ? `${cap(arc)}${span ? `, with ${span}` : ""}.` : span ? `${cap(span)}.` : ""; break;
+    case "card_summary": { const b = plain(true); out = b ? `${cap(b)}.` : ""; break; }
     case "why_this_player": { const b = plain(false); out = b ? `${name ? `${name} is the comp for a career of ` : "The comp fits a career of "}${b}.` : ""; break; }
     case "front_office_fit": { const b = plain(true); out = b ? `A front office reads ${b}.` : ""; break; }
-    case "contract.descriptor": out = span ? `${cap(span)} of work${arc ? ` ${arc}` : ""}.` : arc ? `A career ${arc}.` : ""; if (out && descriptorTierClash(out, comp.ovr ?? 0).length) out = ""; break;
+    case "contract.descriptor": { const b = plain(false); out = b ? `${cap(b)}.` : ""; if (out && descriptorTierClash(out, comp.ovr ?? 0).length) out = ""; break; }
     case "draft.note": out = f.first ? `The first dated role on the résumé is ${at(f.first)}${f.firstYear ? `, from ${f.firstYear}` : ""}.` : ""; break;
   }
   if (out) return out;
