@@ -12,6 +12,7 @@ import type { Comp, QuizAnswers } from "@/lib/types";
 import { QUESTIONS } from "@/lib/types";
 import { sentenceSpans, getAt, prosePaths, personPaths } from "./voice-checks";
 import type { ClaimRecord, ClaimSentence } from "./claim-check";
+import { careerYears } from "./report-facts";
 import { ruleFor, citePattern } from "./answer-table";
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -436,8 +437,11 @@ function matches(t: NumberToken, values: number[]): boolean {
 }
 
 /** Engine-assigned numbers (OVR, POT, the stat line, contract, draft slot, the season rows' years). */
-function engineNumbers(comp: Comp): number[] {
-  const c = comp as Comp & Record<string, unknown>;
+function engineNumbers(comp: Comp, noSpan = false): number[] {
+  const c0 = comp as Comp & Record<string, unknown>;
+  // With no career span from the dates, the model's own seasons number and year rows are not support for the prose
+  // ("Twenty-five years on one post" was backed by its own stat line, 12/18).
+  const c = noSpan ? { ...c0, stat_line: { ...comp.stat_line, seasons: "" }, season_stats: [] } as typeof c0 : c0;
   const bits = [c.ovr, c.pot, c.stat_line, (c.contract as { value?: unknown; years?: unknown } | undefined)?.value, (c.contract as { years?: unknown } | undefined)?.years, (c.draft as { pick?: unknown } | undefined)?.pick, c.position_era, c.grades,
     ...(c.season_stats ?? []).map((s) => `${s.year} ${s.team}`)];
   return bits.flatMap((b) => numberTokens(typeof b === "string" || typeof b === "number" ? String(b) : JSON.stringify(b ?? "")).map((t) => t.value));
@@ -466,7 +470,7 @@ export function numberClaims(comp: Comp, careerText: string, answers: Partial<Qu
   // A percentage matches only a percentage (or a change worked out from two figures); a count only a count.
   const resumeDurations = durations(careerText).map((d) => d.n);
   const kin = (t: NumberToken) => occ.filter((o) => o.pct === t.pct).map((o) => o.value);
-  const engine = engineNumbers(comp);
+  const engine = engineNumbers(comp, careerYears(careerText, now) === null);
   const rs = roles(careerText, now);
   const N = nowParts(now);
   const nowV = N.y + (N.m - 1) / 12;
@@ -550,6 +554,33 @@ export function numberClaims(comp: Comp, careerText: string, answers: Partial<Qu
         out.push({ s: x.s, path: x.path, sentence: x.text, claim: t.raw, kind: "count", ok: false, span: t.raw, why: `the résumé and answers give no ${t.raw} (use only their own figures, or drop the number)` });
       }
     }
+  }
+  return out;
+}
+
+
+// ---- Duties the résumé doesn't give --------------------------------------------------
+
+// Verbs of teaching or training others, and the roots in the résumé or answers that would back them.
+const TEACHING = /(?<![-\w])(?:taught|teach(?:es|ing)?|trained|trains|training|mentored|mentors?|mentoring|onboard(?:ed|s|ing)?|showed (?:the )?(?:new|young|junior) \w+)\s+(?:(?:the|new|young|junior|every|other|all|incoming|rookie|green|first-year|your|his|her|their)\s+){0,2}(?!(?:eye|ear|hands?|mind|nose|it|that|this|what|how|on|for|to)\b)[\w-]+/i;
+const TEACH_SUPPORT = /\b(?:teach\w*|taught|instruct\w*|educat\w*|tutor\w*|train\w*|mentor\w*|onboard\w*|orient\w*)\b/i;
+const CUSTOMERS = /\b(?:customers?|clients?)\b/i;
+const CUSTOMER_SUPPORT = /\b(?:customers?|clients?|guests?|patients?|patrons?|buyers?|homeowners?|riders?|passengers?|shoppers?|callers?)\b/i;
+
+/** Code floor for duties and scenes the résumé and answers never give: teaching or training others, and dealing
+ *  with customers or clients, stated about the person. Soft reads stay; a verb with no root of it anywhere in
+ *  the résumé or answers is an invented duty ("taught new aides and RNs", "Including The Customer", 12/18). */
+export function dutyClaims(comp: Comp, careerText: string, answers: Partial<QuizAnswers>, sents: ClaimSentence[]): ClaimRecord[] {
+  const source = [careerText, ...Object.values(answers).filter((v): v is string => typeof v === "string")].join("\n");
+  const taught = TEACH_SUPPORT.test(source);
+  const served = CUSTOMER_SUPPORT.test(source);
+  const out: ClaimRecord[] = [];
+  for (const x of sents) {
+    if (!aboutPerson(comp, x.path, x.text)) continue;
+    const t = !taught ? TEACHING.exec(x.text) : null;
+    if (t) out.push({ s: x.s, path: x.path, sentence: x.text, claim: `${t[0]} (teaching or training others)`, kind: "duty", ok: false, span: t[0], why: "the résumé and answers never say they taught or trained anyone" });
+    const c = !served ? CUSTOMERS.exec(x.text) : null;
+    if (c) out.push({ s: x.s, path: x.path, sentence: x.text, claim: `${c[0]} (dealing with customers)`, kind: "duty", ok: false, span: c[0], why: "the résumé and answers never mention customers or clients" });
   }
   return out;
 }

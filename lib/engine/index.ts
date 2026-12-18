@@ -151,6 +151,12 @@ export function careerSpanLine(careerText: string, now: Date = new Date()): stri
   return `YEARS OF EXPERIENCE: ${years} (${numberWord(years)}), computed from the dates above (${first} to ${last}, education left out). This is the career's length, exactly. Every time any field states how long the career is, in digits or words, it says ${years}, with no "give or take" and no other number.`;
 }
 
+/** The other half of careerSpanLine: a résumé with words but no dated stretch of work gives no career length. */
+export function noSpanLine(careerText: string, now: Date = new Date()): string | null {
+  if (!careerText.trim() || careerYears(careerText, now)) return null;
+  return `NO CAREER LENGTH: this résumé gives no start date for the work, so how long the career ran is unknown. Do not state a career length in any field: no number of years, seasons or decades, no "Yrs 1-10" rows, no age as a length. stat_line.seasons is "N/A". Label each season_stats row with the résumé's own words or a year it gives; with none, return season_stats as [].`;
+}
+
 /**
  * Compose the per-request user message: career data + the 10 answers + lens.
  * Labels carry the dimension the prompt expects (ALTITUDE, etc.) but NOT the
@@ -186,7 +192,7 @@ export function buildUserMessage(
     careerBlock,
     "",
     todayLine(),
-    ...(career ? [careerSpanLine(career)].filter((l): l is string => !!l) : []),
+    ...(career ? [careerSpanLine(career), noSpanLine(career)].filter((l): l is string => !!l) : []),
     "",
     "ANSWERS:",
     answerLines,

@@ -10,11 +10,11 @@
 // =============================================================================
 
 import type { Comp, QuizAnswers } from "@/lib/types";
-import { todayLine, careerSpanLine } from "./index";
+import { todayLine, careerSpanLine, noSpanLine } from "./index";
 import { sentenceSpans, getAt, setAt, personPaths, prosePaths, inventedFacts, type RepairItem } from "./voice-checks";
 import { QUESTIONS } from "@/lib/types";
 import { careerYears, numberWord, statusForOvr, descriptorTierClash, TIER_FALLBACK, tierFamily } from "./report-facts";
-import { durationClaims, answerClaims, numberClaims, fillerHits, roles } from "./claim-floors";
+import { durationClaims, answerClaims, numberClaims, dutyClaims, fillerHits, roles } from "./claim-floors";
 import { playerClaims } from "./player-facts";
 
 export type ClaimKind = "count" | "duration" | "title" | "employer" | "superlative" | "life_event" | "contradicted";
@@ -65,14 +65,16 @@ HARD facts (check each one):
 - a figure reshaped: "an hour and a quarter" for a drop the résumé gives as 4.1 to 2.9 hours (1.2 hours); "a 90 percent decline" from "90% of the decline". Any figure that is not the résumé's figure is unsupported.
 - an order the dates contradict: a job "after" a degree it came before, a list joined by "then" in the wrong order. A degree with no date counts as coming before the first job; a missing date is never a reason to flag an order.
 - "nobody else", "the only", "the first", "best in the building" said of the person as fact.
+- a duty, scene or relationship attributed to the person that no résumé line and no quiz answer gives (kind "duty"): teaching or training others ("taught new aides", "trains the cooks"), people calling or routing work to them ("everyone called when it was bad", "hard calls were routed to you"), dealing with customers, patients or clients, running or closing shifts, supervising people, being where people go or drive to. The résumé's own titles and bullets, and the quiz answers read faithfully, support it; a title alone does not support a scene in it. Badge labels, strengths and season lines count here when they state such a duty.
+- a career length when the résumé gives no dates (see NO CAREER LENGTH in the message): any "N years", "N seasons", "a decade", "yrs 1-10" about the person is unsupported; so is an age used as a length.
 - a word that adds a fact the résumé doesn't give: "part-time", "solo", "from scratch", "award-winning", "district-wide", "for the whole league".
 
-NOT hard facts (never list these): character reads, motives, feelings, habits and patterns ("reads like a series of exits", "quiet refusal", "would rather nobody noticed", "plans for trouble"); a reason or cause given as the scout's take ("still standing because you keep answering the bell"); figurative images ("with a whiteboard and a rubric", "the building is on fire"); badge labels, archetype titles and nicknames; the quiz answers restated or read; sentences about the basketball player; the comparison itself; the draft pick, round, OVR, STATUS and contract tier (the engine sets those); the career length when it matches YEARS OF EXPERIENCE. A sentence framed as the scout's read ("the tape suggests", "reads like", "the scout") is soft unless the words inside it state a wrong number, title, employer, date or event. A line that restates a quiz answer as who they are ("you are the person they call in the crisis" from "they underestimate me until they need me") is soft.
+NOT hard facts (never list these): character reads, motives, feelings, habits and patterns ("reads like a series of exits", "quiet refusal", "would rather nobody noticed", "plans for trouble"); a reason or cause given as the scout's take ("still standing because you keep answering the bell"); figurative images ("with a whiteboard and a rubric", "the building is on fire"); badge labels, archetype titles and nicknames (unless one states a duty, above); the quiz answers restated or read; sentences about the basketball player; the comparison itself; the draft pick, round, OVR, STATUS and contract tier (the engine sets those); the career length when it matches YEARS OF EXPERIENCE; a character read that names no duty, scene or person. A sentence framed as the scout's read ("the tape suggests", "reads like", "the scout") is soft unless the words inside it state a wrong number, title, employer, date or event. A line that restates a quiz answer as who they are ("you are the person they call in the crisis" from "they underestimate me until they need me") is soft.
 
 Supported means the résumé or answers state it, or it follows directly from them (a count you can make from the jobs listed, a duration from the dates). A number must stay attached to what the résumé attaches it to ("90% of the decline was old articles" does not support "a 90 percent decline"). "Every", "each", "always" and "never" about their jobs are checked job by job: one counterexample in the résumé makes it unsupported. A when or an order ("in the first week", "the first thing on each desk", "then", "after") needs the résumé to give it. Read verbs strictly: "wrote" is not "owned", "worked on" is not "ran", "helped" is not "led", "rebuilt" is not "built from scratch". An age is unsupported unless the résumé gives it.
 
 Go sentence by sentence. List only the hard facts that do NOT plainly match the résumé; skip the ones that clearly do. For each, write the résumé's own words on it first, then decide. Return JSON only:
-{"facts":[{"s":<sentence number>,"span":"<exact words from that sentence, copied character for character, at most 10 words>","resume":"<what the résumé or answers say on this, 12 words max, or 'nothing'>","ok":true|false,"kind":"count|duration|title|employer|superlative|life_event|contradicted"}]}
+{"facts":[{"s":<sentence number>,"span":"<exact words from that sentence, copied character for character, at most 10 words>","resume":"<what the résumé or answers say on this, 12 words max, or 'nothing'>","ok":true|false,"kind":"count|duration|title|employer|superlative|life_event|duty|contradicted"}]}
 ok is true when, on a second look, the résumé does support it; false when it does not. If nothing is off, return {"facts":[]}.`;
 
 /** The answers desk: one narrow job, run beside the fact desk (same moment, no added wait). The fact desk
@@ -144,7 +146,7 @@ export function claimMessage(comp: Comp, careerText: string, answers: Partial<Qu
     .join("\n");
   return [
     todayLine(),
-    ...(careerText.trim() ? [careerSpanLine(careerText)].filter((l): l is string => !!l) : []),
+    ...(careerText.trim() ? [careerSpanLine(careerText), noSpanLine(careerText)].filter((l): l is string => !!l) : []),
     `RESUME:\n${careerText.trim() || "(none provided; the quiz answers are the only source)"}`,
     ...(datedLines(careerText).length ? [`DATED LINES (oldest first; spans counted for you; use these for every duration and every "then", do not redo the arithmetic):\n${datedLines(careerText).join("\n")}`] : []),
     `QUIZ ANSWERS:\n${ans || "(none)"}`,
@@ -810,6 +812,7 @@ export function floors(comp: Comp, careerText: string, answers: Partial<QuizAnsw
     ...durationClaims(comp, careerText, sents),
     ...answerClaims(comp, answers, sents),
     ...numberClaims(comp, careerText, answers, sents),
+    ...dutyClaims(comp, careerText, answers, sents),
     ...playerClaims(comp, sents),
   ].map((r) => ({ ...r, floor: true }));
 }

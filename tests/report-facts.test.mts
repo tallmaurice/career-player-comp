@@ -44,8 +44,8 @@ test("finalizeFacts sets seasons, status and file number in code", () => {
   assert.equal(out.stat_line.seasons, "15");
   assert.equal(out.stat_line.contract_status, "Max Contract");
   assert.equal(out.file_no, fileNo(comp(), CV, NOW));
-  // no dates: the model's seasons stays
-  assert.equal(finalizeFacts(comp(), "no dates", NOW).stat_line.seasons, "12");
+  // no dates: the model's seasons never prints (12/18: a number with no dates is an invention or an age)
+  assert.equal(finalizeFacts(comp(), "no dates", NOW).stat_line.seasons, "N/A");
 });
 
 test("wrongCareerLength flags a near-miss career length, not other year counts", () => {

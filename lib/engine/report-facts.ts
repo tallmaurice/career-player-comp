@@ -16,6 +16,8 @@ const EDU = /\b(?:universit(?:y|ies)|college|degree|b\.?a\.?|b\.?s\.?|m\.?b\.?a\
 const EDU_WEAK = /\b(?:schools?|education(?:al)?|academy|institute)(?![a-z])/i;
 const RANGE = /(?:19|20)\d\d\s*(?:-|–|—|to|through|until)\s*(?:[a-z]+\.?\s+)?(?:(?:19|20)\d\d|present|current|now)\b/i;
 
+const SINCE = /\b(?:since|from)\s+(?:[a-z]+\.?\s+)?(?:19[5-9]\d|20\d\d)\b/i;
+
 /** A line about a degree, not a job: a degree word, or a school word with no date range. */
 // High school with years ("Lincoln High School, 2000 to 2004") is a student's line unless it
 // names a job there (12/17/2026): a range alone would stretch the career back four years.
@@ -38,18 +40,31 @@ export function careerYears(careerText: string, now: Date = new Date()): { first
   const year = nyYear(now);
   let first = Infinity;
   let last = -Infinity;
+  let dated = false;
   for (const line of careerText.split("\n")) {
     if (isEducationLine(line)) continue;
+    // A span is established only when some line dates a stretch of work (a range, or "since 2015"). Two stray years
+    // in a bio ("went automatic in 1998", "ran until 2023", "ordained in 1963", "aired in 1968") are events, not a
+    // career: the span between them is not the person's career length (12/18: keeper "25 years", Rogers "5 seasons").
+    if (RANGE.test(line) || SINCE.test(line)) dated = true;
     const ys = [...line.matchAll(/\b(19[5-9]\d|20\d\d)\b/g)].map((m) => Number(m[1])).filter((y) => y <= year);
-    if (/\b(present|current|now)\b/i.test(line)) ys.push(year);
+    if (/\b(present|current|now)\b/i.test(line) || SINCE.test(line)) ys.push(year);
     for (const y of ys) {
       first = Math.min(first, y);
       last = Math.max(last, y);
     }
   }
-  if (!Number.isFinite(first) || last - first < 1) return null;
+  if (!dated || !Number.isFinite(first) || last - first < 1) return null;
   return { first, last, years: last - first };
 }
+
+/** True when the résumé text has words but the dates give no career span: no career length may be stated. */
+export function undatedCareer(careerText: string, now: Date = new Date()): boolean {
+  return careerText.trim().length > 0 && careerYears(careerText, now) === null;
+}
+
+/** What stat_line.seasons says when the dates give no span. A short plain label, never a number. */
+export const NO_SPAN = "N/A";
 
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
 /** 15 -> "fifteen"; above twenty the digits. */
@@ -171,6 +186,14 @@ export function bareNumber(v: string): string {
   return m ? m[1] : String(v ?? "").trim();
 }
 
+/** A season row's label that counts years the résumé doesn't date: "Yrs 1-10", "Year 65", "Seasons 11", "1-11". */
+function invented(label: string, careerText: string): boolean {
+  const nums = label.match(/\d+/g) ?? [];
+  if (!nums.length) return false;
+  if (/\b(?:yrs?|years?|seasons?)\b/i.test(label) || /^\s*\d{1,2}\s*(?:-|–|to)\s*\d{1,2}\s*$/.test(label)) return true;
+  return nums.some((n) => !careerText.includes(n));
+}
+
 /** What the server fixes after the model and the copy desk are done: seasons
  *  (the one career length), STATUS (from OVR) and the file number. */
 export function finalizeFacts(comp: Comp, careerText: string, now: Date = new Date()): Comp {
@@ -189,8 +212,12 @@ export function finalizeFacts(comp: Comp, careerText: string, now: Date = new Da
   if (contract && descriptorTierClash(contract.descriptor ?? "", comp.ovr).length) {
     contract = { ...contract, descriptor: TIER_FALLBACK[tierFamily(statusForOvr(comp.ovr))] };
   }
+  // No span from the dates: a year-range split ("Yrs 1-10", "Year 65", "Seasons 11") has nothing to stand on, so
+  // those rows go; a row labelled with a year or a phase the résumé itself gives stays.
+  const season_stats = span || !Array.isArray(comp.season_stats) ? comp.season_stats : comp.season_stats.filter((r) => !invented(String(r.year ?? ""), careerText));
   return {
     ...comp,
+    season_stats,
     ...(draft ? { draft } : {}),
     ...(contract ? { contract } : {}),
     file_no: fileNo(comp, careerText, now),
@@ -200,7 +227,8 @@ export function finalizeFacts(comp: Comp, careerText: string, now: Date = new Da
       // from the worked examples, which printed "pivots 0 pivots" in the audit text and in anything that reads the
       // raw value (the page and the card PNG already show only the number).
       ...(comp.stat_line ? { teams: bareNumber(comp.stat_line.teams), pivots: bareNumber(comp.stat_line.pivots) } : {}),
-      ...(span ? { seasons: String(span.years) } : comp.stat_line ? { seasons: bareNumber(comp.stat_line.seasons) } : {}),
+      // No span from the dates (none given, or no start): the model's number is an invention or an age, so it never prints.
+      ...(span ? { seasons: String(span.years) } : comp.stat_line ? { seasons: NO_SPAN } : {}),
       contract_status: statusForOvr(comp.ovr),
     },
   };
