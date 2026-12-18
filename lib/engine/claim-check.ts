@@ -14,6 +14,7 @@ import { todayLine, careerSpanLine } from "./index";
 import { sentenceSpans, getAt, setAt, personPaths, prosePaths, inventedFacts, type RepairItem } from "./voice-checks";
 import { QUESTIONS } from "@/lib/types";
 import { durationClaims, answerClaims, numberClaims, fillerHits, roles } from "./claim-floors";
+import { playerClaims } from "./player-facts";
 
 export type ClaimKind = "count" | "duration" | "title" | "employer" | "superlative" | "life_event" | "contradicted";
 
@@ -235,6 +236,33 @@ export function survivors(comp: Comp, records: ClaimRecord[]): Array<{ path: str
       if (hit && !out.some((o) => o.path === r.path && o.text === text)) out.push({ path: r.path, text, why: r.claim });
     }
   }
+  // A sentence that would open its field (or a full_report paragraph) once the cut is made, and that points back
+  // at what was cut ("That's the crossover you keep going back to...", r6 Maurice A's card), goes with it. The field
+  // then counts as empty, so the rewrite desk writes it whole, and the backstop's headline rule covers it after.
+  for (const path of [...new Set(out.map((o) => o.path))]) {
+    const field = getAt(comp, path) as string;
+    const spans = sentenceSpans(field);
+    const cut = new Set(spans.map((sp, i) => (out.some((o) => o.path === path && o.text === field.slice(sp.start, sp.end)) ? i : -1)).filter((i) => i >= 0));
+    for (const i of dangling(field, spans, cut)) if (!cut.has(i)) out.push({ path, text: field.slice(spans[i].start, spans[i].end), why: "points back at a sentence that was cut" });
+  }
+  return out;
+}
+
+/** A sentence that opens by pointing back ("That's", "This", "It", "Which"...). */
+export const BACKREF = /^["“‘(]?(?:that|this|these|those|it|its|which|such)\b/i;
+
+/** Spans to cut, grown by every sentence that would open its field or paragraph pointing back at a cut one. A
+ *  sentence that opened the field before any cut is left alone. */
+export function dangling(field: string, spans: Array<{ start: number; end: number }>, cut: Set<number>): Set<number> {
+  const out = new Set(cut);
+  const breakBefore = (i: number) => i > 0 && /\n/.test(field.slice(spans[i - 1].end, spans[i].start));
+  for (let i = 1; i < spans.length; i++) {
+    if (out.has(i) || breakBefore(i) || !out.has(i - 1) || !BACKREF.test(field.slice(spans[i].start, spans[i].end))) continue;
+    // It would open its paragraph only if everything before it in the paragraph is cut.
+    let j = i - 1;
+    while (j >= 0 && out.has(j) && !breakBefore(j)) j--;
+    if (j < 0 || (out.has(j) && breakBefore(j))) out.add(i);
+  }
   return out;
 }
 
@@ -309,7 +337,11 @@ const hitBy = (r: ClaimRecord, path: string, text: string) =>
 export function headlineKeep(path: string, versions: string[], records: ClaimRecord[], borrow?: { path: string; text: string; others?: string[] }): { text: string; how: "trimmed" | "borrowed" | "draft" | "empty"; from: number; moved?: { start: number; end: number } } {
   // `from` is the index in `versions` as given (0 = newest), so the caller can name it.
   const idx = versions.map((v, i) => (typeof v === "string" && v.trim() && versions.indexOf(v) === i ? i : -1)).filter((i) => i >= 0);
-  const clean = (p: string, v: string) => sentenceSpans(v).filter((sp) => !records.some((r) => firm(r) && hitBy(r, p, v.slice(sp.start, sp.end))));
+  const clean = (p: string, v: string) => {
+    const spans = sentenceSpans(v);
+    const out = dangling(v, spans, new Set(spans.map((sp, i) => (records.some((r) => firm(r) && hitBy(r, p, v.slice(sp.start, sp.end))) ? i : -1)).filter((i) => i >= 0)));
+    return spans.filter((_, i) => !out.has(i));
+  };
   for (const i of idx) {
     const v = versions[i];
     const keep = clean(path, v);
@@ -338,10 +370,46 @@ export function headlineKeep(path: string, versions: string[], records: ClaimRec
     // the repair's "Fifteen years ... to ESPN" floor flag matched the draft's true "Fifteen years ... six newsrooms"
     // by its two-word span).
     const floorOn = (r: ClaimRecord, t: string) => !r.ok && r.floor === true && r.path === path && norm(r.sentence) === norm(t);
-    const sp = sentenceSpans(v).find((x) => !records.some((r) => floorOn(r, v.slice(x.start, x.end)) || (firm(r) && r.kind === "contradicted" && hitBy(r, path, v.slice(x.start, x.end)))));
+    // Not a sentence that opens by pointing back at the ones skipped before it (r6 Maurice A).
+    const sp = sentenceSpans(v).find((x, i) => !(i > 0 && BACKREF.test(v.slice(x.start, x.end))) && !records.some((r) => floorOn(r, v.slice(x.start, x.end)) || (firm(r) && r.kind === "contradicted" && hitBy(r, path, v.slice(x.start, x.end)))));
     if (sp) return { text: v.slice(sp.start, sp.end).trim(), how: "draft", from: last };
   }
   return { text: "", how: "empty", from: -1 };
+}
+
+/** Two badge names that say the same thing: equal once lowercased, or sharing at least 70% of their words once
+ *  stopwords and units are out (12/17 r6 nurse: "Cut The ED Wait 4.1 To 2.9" and "Cut ED Wait From 4.1 To 2.9
+ *  Hours" on one report). */
+const BADGE_STOP = new Set(["the", "a", "an", "of", "to", "from", "by", "in", "on", "at", "for", "and", "with", "your", "you", "it", "hours", "hour", "hrs", "years", "year", "percent", "pct", "points"]);
+const badgeWords = (t: string) => new Set((norm(t).match(/\d+(?:\.\d+)?|[a-z][a-z'-]*/g) ?? []).map((w) => w.replace(/'s$/, "")).filter((w) => !BADGE_STOP.has(w)));
+export function sameBadge(a: string, b: string): boolean {
+  if (norm(a) === norm(b)) return true;
+  const A = badgeWords(a), B = badgeWords(b);
+  if (A.size < 2 || B.size < 2) return false;
+  let n = 0;
+  for (const w of A) if (B.has(w)) n++;
+  return n / Math.max(A.size, B.size) >= 0.7;
+}
+
+/** No two badges on a report with the same name. Of a near-duplicate pair, the badge whose name fits its own
+ *  earned_by less gets an earlier version's name for that badge (the repair's, then the draft's) when it is not
+ *  flagged and clashes with no other badge; failing that, a name from its own earned_by, the way the backstop
+ *  names a badge. Returns the badges renamed. */
+export function dedupeBadges(comp: Comp, records: ClaimRecord[], earlier: Comp[] = []): number[] {
+  const fit = (i: number) => { const L = badgeWords(comp.badges[i].label), E = badgeWords(comp.badges[i].earned_by); let n = 0; for (const w of L) if (E.has(w)) n++; return L.size ? n / L.size : 0; };
+  const clashes = (i: number, label: string) => comp.badges.some((b, k) => k !== i && sameBadge(b.label, label));
+  const renamed: number[] = [];
+  for (let i = 0; i < comp.badges.length; i++) {
+    for (let k = i + 1; k < comp.badges.length; k++) {
+      if (!sameBadge(comp.badges[i].label, comp.badges[k].label)) continue;
+      const x = fit(k) <= fit(i) ? k : i;
+      const path = `badges.${x}.label`;
+      const old = earlier.map((c) => c.badges?.[x]?.label).find((l): l is string => typeof l === "string" && !!l.trim() && !clashes(x, l) && !records.some((r) => firm(r) && hitBy(r, path, l)));
+      comp.badges[x].label = old ?? titleCase((comp.badges[x].earned_by.match(/[A-Za-z0-9'’-]+/g) ?? []).slice(0, 4).join(" "));
+      renamed.push(x);
+    }
+  }
+  return renamed;
 }
 
 const titleCase = (t: string) => t.split(/\s+/).map((w) => (w.length > 3 || /^\d/.test(w) ? w[0].toUpperCase() + w.slice(1) : w.toLowerCase())).join(" ");
@@ -417,6 +485,7 @@ export function backstopClaims(comp: Comp, records: ClaimRecord[], careerText = 
     const left = out[k].filter((_, i) => !drop[k].has(i));
     out[k] = left.length ? left : out[k].slice(0, 1).map((t, i) => factLine(out, `${k}.${i}`, t, careerText) ?? t);
   }
+  for (const i of dedupeBadges(out, records, earlier)) kept.push({ path: `badges.${i}.label`, text: out.badges[i].label, why: "renamed: its name nearly matched another badge's" });
   return { comp: out, cut, kept };
 }
 
@@ -626,7 +695,7 @@ export function applyRewrites(comp: Comp, units: RewriteUnit[], reply: string, c
       let label = o.label.trim();
       // Never two badges with one name (12/17 r5c: the cook's rewrite named badge 3 "Prep List Poet", badge 2's
       // label). A clash takes its label from its own earned_by, the way the backstop names a badge.
-      if (out.badges.some((b, i) => i !== Number(badge[1]) && norm(b.label) === norm(label))) label = titleCase((o.earned_by.match(/[A-Za-z0-9'’-]+/g) ?? []).slice(0, 4).join(" "));
+      if (out.badges.some((b, i) => i !== Number(badge[1]) && sameBadge(b.label, label))) label = titleCase((o.earned_by.match(/[A-Za-z0-9'’-]+/g) ?? []).slice(0, 4).join(" "));
       parts.push({ path: `badges.${badge[1]}.label`, text: label, label: true }, { path: `badges.${badge[1]}.earned_by`, text: o.earned_by.trim(), label: false });
     } else {
       if (typeof v !== "string" || !v.trim()) { rejected[u.id] = "missing"; continue; }
@@ -676,6 +745,7 @@ function floors(comp: Comp, careerText: string, answers: Partial<QuizAnswers>, o
     ...durationClaims(comp, careerText, sents),
     ...answerClaims(comp, answers, sents),
     ...numberClaims(comp, careerText, answers, sents),
+    ...playerClaims(comp, sents),
   ].map((r) => ({ ...r, floor: true }));
 }
 

@@ -530,6 +530,8 @@ function allStrings(v: unknown, out: string[] = []): string[] {
   return out;
 }
 
+const OPENING_VERB = /^(?:[a-z]{3,}(?:ed|ing)|built|ran|grew|took|led|made|won|left|became|kept|sold|wrote|drove|brought|cut|set|put|held|got|went|came|saw|spent|began|rose|stood|turned|moved|helped|joins?|runs?|builds?|leads?|takes?|makes?|keeps?)$/;
+
 /** Proper nouns and numbers in `text` that appear in neither the résumé nor the
  *  report. A capitalized word that only starts a sentence is skipped unless a
  *  capitalized word follows it (a name); a Title Case badge label gets the
@@ -550,8 +552,14 @@ export function inventedFacts(text: string, resume: string, comp: Comp, isLabel 
     if (NOT_NAMES.has(n) || words.has(n) || bad.includes(w)) continue;
     // A place's adjective: "Sonoran" from "Sonora", "Philadelphian" (12/17 r5c: a right cook rewrite was refused).
     if (["n", "an", "ian", "ese"].some((suf) => n.length > suf.length + 3 && n.endsWith(suf) && words.has(n.slice(0, -suf.length)))) continue;
-    const starts = m.index === 0 || /[.!?:"“\n]\s*$/.test(text.slice(0, m.index));
-    if (starts && !/^\s+\p{Lu}/u.test(text.slice(m.index + w.length))) continue;
+    // "|" joins a badge's label and body in a log line, so it starts a sentence too.
+    const starts = m.index === 0 || /[.!?:|"“\n]\s*$/.test(text.slice(0, m.index));
+    const next = /^\s+(\p{Lu}[\p{L}\p{N}'’&-]*)/u.exec(text.slice(m.index + w.length));
+    if (starts && !next) continue;
+    // A verb opening a sentence before a name the résumé has is not a name: "Joined Complex as..." (12/17 r6: a
+    // right badge rewrite was refused as "invented: Joined"). Only verb shapes, so "Marcus Hale" or "Fox Sports"
+    // at a sentence start still count.
+    if (starts && next && words.has(norm(next[1])) && OPENING_VERB.test(n)) continue;
     bad.push(w);
   }
   return bad;
