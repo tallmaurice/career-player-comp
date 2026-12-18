@@ -25,22 +25,6 @@ export type Example = {
 
 export const EXAMPLES: Example[] = [
   {
-    slug: "boston-light-keeper",
-    role: "Lighthouse keeper, Boston Light",
-    source: "Wikipedia, Boston Light (first lit 1716; automated 1998; resident Coast Guard keeper until Dec 30, 2023)",
-    comp: "Nick Collison",
-    position: "POWER FORWARD · 2000s–2010s",
-    archetype: "The Light That Never Left",
-    badges: ["Kept It Humming", "Quiet Credit Donor", "Outlasts The Automation"],
-    summary:
-      "A light first lit in 1716, kept by you as the resident Coast Guard keeper until December 30, 2023, and automatic since 1998. You kept watch, stayed out of the conflict when a teammate struggled, and let the building take the credit.",
-    grades: ["C", "A", "B-", "A"],
-    ovr: 84,
-    pot: 86,
-    status: "MAX",
-    fileNo: "2026-7122",
-  },
-  {
     slug: "chef-owner",
     role: "Chef-owner of a 38-seat restaurant",
     source: "A made-up résumé: dishwasher in 1999, line cook, sous chef, then chef-owner since 2012 on a $40,000 loan",

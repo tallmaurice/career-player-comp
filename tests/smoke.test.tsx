@@ -48,9 +48,9 @@ describe("front page", () => {
 describe("sample report", () => {
   it("shows the sample scouting card on the front page", () => {
     render(<Landing onStart={() => {}} onHome={() => {}} />);
-    expect(screen.getAllByText(/Nick Collison/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Dirk Nowitzki/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Example/i).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("tab").length).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByRole("tab").length).toBeGreaterThanOrEqual(2);
   });
 });
 
