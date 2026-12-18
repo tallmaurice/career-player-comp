@@ -182,7 +182,7 @@ export interface LandingProps {
 }
 
 export interface CareerUploadProps {
-  onContinue: (careerText: string) => void;
+  onContinue: (careerText: string, source?: "file" | "typed") => void;
   /** Click the top-left wordmark to abandon and reset to landing. On this
    *  screen the wordmark doubles as back (its only nav was a return to
    *  landing), so a dedicated onBack is no longer needed. */

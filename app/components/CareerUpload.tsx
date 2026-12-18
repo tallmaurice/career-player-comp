@@ -18,6 +18,7 @@
 // have (extracted, else pasted).
 // =============================================================================
 
+import HoursNote from "./HoursNote";
 import { useRef, useState } from "react";
 import type { CareerUploadProps } from "@/lib/types";
 import { extractPdfText } from "@/lib/pdf";
@@ -126,7 +127,7 @@ export default function CareerUpload({
     // Prefer pasted text if present (the user's most deliberate input); else the
     // extracted PDF text. A thin/failed PDF contributes nothing here.
     const paste = pasteText.trim();
-    onContinue(paste.length ? paste : fileText.trim());
+    onContinue(paste.length ? paste : fileText.trim(), paste.length ? "typed" : "file");
   }
 
   return (
@@ -224,6 +225,7 @@ export default function CareerUpload({
         >
           The more we have, the more accurate your comp.
         </p>
+        <HoursNote style={{ margin: "-24px 0 28px" }} />
 
         {/* two equal options; stacks under 720px via auto-fit */}
         <div

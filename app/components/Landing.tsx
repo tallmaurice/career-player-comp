@@ -15,6 +15,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import type { LandingProps } from "@/lib/types";
 import { useTilt } from "@/lib/useTilt";
+import HoursNote from "./HoursNote";
 
 // Shared "clickable home wordmark" affordance: strips button chrome, adds a
 // pointer cursor + a subtle hover so the top-left wordmark reads as a link back
@@ -242,6 +243,7 @@ function LandingDesktop({
               ~ 90 SECONDS
             </div>
           </div>
+          <HoursNote style={{ marginTop: scouted ? "-12px" : "-40px", marginBottom: "24px" }} />
           {scouted ? (
             <div
               style={{
@@ -708,6 +710,7 @@ function LandingMobile({
         >
           ~ 90 SECONDS
         </div>
+        <HoursNote style={{ textAlign: "center", marginTop: "10px" }} />
         {scouted ? (
           <div
             style={{

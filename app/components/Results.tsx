@@ -26,12 +26,13 @@ import type {
   Comp,
   Grades,
 } from "@/lib/types";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTilt } from "@/lib/useTilt";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { SHARE_URL } from "@/lib/fromCard";
 import { fileNo } from "@/lib/engine/report-facts";
-import { trackMadeReport, trackSharedCard } from "@/lib/funnel";
+import { trackMadeReport, trackSharedCard, trackStep } from "@/lib/funnel";
+import { pickShareMode, isAbort } from "@/lib/share";
 
 // ---- creator / B2B links (muted, scouting-doc style) ------------------------
 // TODO(maurice): confirm the real creator URL before launch. Defaults to the
@@ -317,6 +318,8 @@ export default function Results({
   useEffect(() => {
     trackMadeReport(comp);
   }, [comp]);
+  // Fetch the card PNG as soon as the report shows, so Share has the file ready.
+  const cardFileRef = useRef<File | null>(null);
   // After Share fires, the tip copy softens from the long pitch to the short
   // post-share line (mirrors the export's data-tip-target / .tip-soft swap).
   const [shared, setShared] = useState(false);
@@ -347,6 +350,21 @@ export default function Results({
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
   const fileName = `scouting-report-${slugBase}.png`;
+  useEffect(() => {
+    let live = true;
+    cardFileRef.current = null;
+    fetch(cardUrlStory)
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((blob) => {
+        if (!live || !blob) return;
+        cardFileRef.current = new File([blob], fileName, { type: "image/png" });
+        trackStep("/card-ready");
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [cardUrlStory, fileName]);
 
   // Fetch the rendered PNG as a blob and trigger a real browser download.
   const downloadCardPng = async () => {
@@ -417,71 +435,65 @@ export default function Results({
     downloadReportPdf();
   };
 
-  // Native share with graceful fallback. Prefer sharing the PNG file itself
-  // (Web Share Level 2); fall back to sharing the card URL; then to copying the
-  // link; then to a direct download. The soft post-share tip shows either way.
-  const handleShare = async () => {
+  // Share. The card PNG is fetched the moment the report shows (cardFileRef), so
+  // the tap calls navigator.share synchronously with the file already in hand.
+  // Safari drops the share sheet if any await comes before navigator.share.
+  const handleShare = () => {
     setShared(true);
+    trackStep("/share-tap");
     const navAny = navigator as Navigator & {
       share?: (data: ShareData) => Promise<void>;
       canShare?: (data: ShareData) => boolean;
     };
     const shareText = `${comp.screenshot_line}\n${SHARE_URL}`;
     const shareTitle = `Career Player Comp — ${comp.player_name}`;
-
-    // 1) Try sharing the actual PNG file (best result on mobile) — the tall
-    //    story card, which fits the whole card without the feed's overflow.
-    if (navAny.share) {
+    const file = cardFileRef.current;
+    const mode = pickShareMode({
+      hasShare: typeof navAny.share === "function",
+      file,
+      canShareFiles: !!(file && navAny.canShare && navAny.canShare({ files: [file] })),
+      hasClipboard: !!navigator.clipboard?.writeText,
+    });
+    const fallbackDownload = async () => {
       try {
-        const res = await fetch(cardUrlStory);
-        if (res.ok) {
-          const blob = await res.blob();
-          const file = new File([blob], fileName, { type: "image/png" });
-          if (!navAny.canShare || navAny.canShare({ files: [file] })) {
-            await navAny.share({ title: shareTitle, text: shareText, files: [file] });
-            trackSharedCard();
-            return;
-          }
-        }
-      } catch (err) {
-        // User dismissed the share sheet: done — don't open a second one.
-        if (err instanceof Error && err.name === "AbortError") return;
-        // file share unsupported — try URL share next
-      }
-      // 2) Share the absolute card URL as a link (feed = the wide OG preview).
-      try {
-        await navAny.share({
-          title: shareTitle,
-          text: shareText,
-          url: new URL(cardUrlFeed, window.location.origin).toString(),
-        });
+        await downloadCardPng();
         trackSharedCard();
-        return;
-      } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") return;
-        // failed — fall through to copy/download
+      } catch {
+        window.open(
+          new URL(cardUrlStory, window.location.origin).toString(),
+          "_blank",
+          "noopener",
+        );
       }
-    }
+    };
 
-    // 3) No Web Share API: copy the link, else download the PNG.
-    const absolute = new URL(cardUrlFeed, window.location.origin).toString();
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(absolute);
-        trackSharedCard();
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 2000);
-        return;
-      }
-    } catch {
-      // clipboard blocked — fall through to download
+    if (mode === "file" || mode === "link") {
+      const data: ShareData =
+        mode === "file"
+          ? { title: shareTitle, text: shareText, files: [file as File] }
+          : { title: shareTitle, text: comp.screenshot_line, url: SHARE_URL };
+      // First browser call in the tap: no await ahead of it.
+      navAny.share!(data).then(
+        () => trackSharedCard(),
+        (err) => {
+          if (isAbort(err)) return; // closed the sheet: done
+          void fallbackDownload();
+        },
+      );
+      return;
     }
-    trackSharedCard();
-    try {
-      await downloadCardPng();
-    } catch {
-      window.open(absolute, "_blank", "noopener");
+    if (mode === "copy") {
+      navigator.clipboard.writeText(shareText).then(
+        () => {
+          trackSharedCard();
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 2000);
+        },
+        () => void fallbackDownload(),
+      );
+      return;
     }
+    void fallbackDownload();
   };
 
   const handleDownload = async () => {
@@ -774,7 +786,7 @@ export default function Results({
                   flex: 1,
                 }}
               >
-                {copied ? "Link copied ✓" : <>Share Report &nbsp;&rarr;</>}
+                {copied ? "Link copied ✓" : <>Share card &nbsp;&rarr;</>}
               </button>
               <button
                 type="button"
@@ -1003,6 +1015,28 @@ export default function Results({
         {/* hero tilt card — FIRST on mobile (card before the scout's words) */}
         <CardTilt comp={comp} badges={badges} stat={stat} mobile />
 
+        <div style={{ padding: "6px 22px 18px" }}>
+          <button
+            type="button"
+            className="cta-green"
+            data-testid="share-under-card"
+            onClick={handleShare}
+            style={{
+              background: "#2f6043",
+              color: "#f1ece0",
+              border: "none",
+              padding: 16,
+              font: "600 12px 'Inter'",
+              letterSpacing: "0.14em",
+              textTransform: "uppercase",
+              borderRadius: 4,
+              width: "100%",
+            }}
+          >
+            {copied ? "Link copied ✓" : <>Share card &nbsp;&rarr;</>}
+          </button>
+        </div>
+
         {/* standout line / pull quote = screenshot_line */}
         <div style={{ padding: "0 22px 4px", textAlign: "center" }}>
           <div
@@ -1147,7 +1181,7 @@ export default function Results({
               width: "100%",
             }}
           >
-            {copied ? "Link copied ✓" : <>Share Report &nbsp;&rarr;</>}
+            {copied ? "Link copied ✓" : <>Share card &nbsp;&rarr;</>}
           </button>
           <button
             type="button"
@@ -1175,7 +1209,7 @@ export default function Results({
             color: "#6b655a",
           }}
         >
-          The button above saves the card. You can also grab the{" "}
+          Download PNG saves the card. You can also grab the{" "}
           <DownloadLink onClick={downloadReportPdf}>full report</DownloadLink> or{" "}
           <DownloadLink onClick={downloadBoth}>card + report</DownloadLink>.
         </div>
