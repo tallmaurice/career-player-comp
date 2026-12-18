@@ -109,3 +109,16 @@ test("runClaimStage: a flagged undated career length is repaired out, not shippe
   assert.ok(items.some((i) => /Twenty-five years/.test(i.text)));
   assert.doesNotMatch(st.comp.full_report, /Twenty-five years/);
 });
+
+test("finalizeFacts: a season row never runs to 'present' when the résumé never says so (Rogers 1968-present)", () => {
+  const { inp, comp } = load("fred-rogers");
+  const c = structuredClone(comp);
+  c.season_stats = [{ year: "1968", team: "National Broadcast Debut", line: "x" }, { year: "1968-present", team: "Neighborhood", line: "895 episodes" }];
+  const out = rf.finalizeFacts(c as never, inp.careerText, NOW) as Comp;
+  assert.deepEqual(out.season_stats.map((r: Comp) => r.year), ["1968", "1968"]);
+  // a résumé that does say present keeps it
+  const h = load("hvac");
+  const k = structuredClone(h.comp);
+  k.season_stats = [{ year: "2020-present", team: "Keystone Air", line: "x" }];
+  assert.equal((rf.finalizeFacts(k as never, h.inp.careerText, NOW) as Comp).season_stats[0].year, "2020-present");
+});

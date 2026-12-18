@@ -214,7 +214,10 @@ export function finalizeFacts(comp: Comp, careerText: string, now: Date = new Da
   }
   // No span from the dates: a year-range split ("Yrs 1-10", "Year 65", "Seasons 11") has nothing to stand on, so
   // those rows go; a row labelled with a year or a phase the résumé itself gives stays.
-  const season_stats = span || !Array.isArray(comp.season_stats) ? comp.season_stats : comp.season_stats.filter((r) => !invented(String(r.year ?? ""), careerText));
+  const season_stats = !Array.isArray(comp.season_stats) ? comp.season_stats
+    : (span ? comp.season_stats : comp.season_stats.filter((r) => !invented(String(r.year ?? ""), careerText)))
+      // "1968-present" on a show that ran 895 episodes and ended: a row runs to "present" only when the résumé says so.
+      .map((r) => (/[-–—]\s*(?:present|current|now)\s*$/i.test(String(r.year ?? "")) && !/\b(?:present|current|now|ongoing)\b/i.test(careerText) ? { ...r, year: String(r.year).replace(/\s*[-–—]\s*(?:present|current|now)\s*$/i, "") } : r));
   return {
     ...comp,
     season_stats,
