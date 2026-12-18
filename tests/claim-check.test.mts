@@ -953,3 +953,12 @@ test("applyRewrites r5c: a rewritten badge never takes another badge's label (co
   assert.equal(r.comp.badges[2].label, "Wrote the Prep Lists");
   assert.equal(r.comp.badges[1].label, "Prep List Poet");
 });
+
+test("numberClaims r5c final run, teacher: 'nine of them' after 'Thirteen years' is a span the dates give", () => {
+  const T = "Middle School Science Teacher, Roosevelt Middle School, Chicago IL, 2013 to 2022\n- Taught 5 sections of 8th-grade science.\n\nUX Designer, Brightpath Learning, Chicago IL, 2023 to present";
+  const c = blank();
+  c.full_report = "Thirteen years in total, nine of them at Roosevelt Middle School, teaching five sections of eighth-grade science and coaching a robotics club to state.";
+  assert.deepEqual(numsOf(c, T), []);
+  c.full_report = "Thirteen years in total, twenty of them at Roosevelt Middle School.";
+  assert.deepEqual(numsOf(c, T).map((r: Comp) => r.span), ["twenty years"]);
+});

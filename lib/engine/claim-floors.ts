@@ -535,7 +535,10 @@ export function numberClaims(comp: Comp, careerText: string, answers: Partial<Qu
         }
         // Lengths of time in years go by the dates.
         // "7 seasons as owner" is a length in years too.
-        const season = /^[\s-]+seasons?\b/i.test(after) ? { at, end, raw: `${t.raw} seasons`, n: t.value, qual: t.qual ? "about" : "" }
+        // "Thirteen years in total, nine of them at Roosevelt": "nine of them" after a length in years is years too
+        // (12/17 r5c teacher: a right line was cut on "nine").
+        const ofThem = /^\s+of\s+(?:them|those)\b/i.test(after) && /\b(?:years?|seasons?|decades?)\b[^.;]{0,30}$/i.test(x.text.slice(0, at));
+        const season = /^[\s-]+seasons?\b/i.test(after) || ofThem ? { at, end, raw: `${t.raw} ${ofThem ? "years" : "seasons"}`, n: t.value, qual: t.qual ? "about" : "" }
           : /^[\s-]+months?\b/i.test(after) && t.value >= 6 && !matches(t, kin(t)) ? { at, end, raw: `${t.raw} months`, n: t.value / 12, qual: "about" } : undefined;
         const dur = durs.find((d) => d.at <= at && d.end >= end) ?? season;
         if (dur) {
