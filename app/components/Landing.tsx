@@ -731,13 +731,6 @@ function LandingMobile({
         </div>
       </div>
 
-      {/* sample card (owns its own .tilt-wrap / .tilt-card for the tilt) */}
-      <div
-        style={{ padding: "0 22px 22px", position: "relative", zIndex: 1 }}
-      >
-        <ExampleColumn ex={ex} idx={exIdx} setIdx={setExIdx}><SampleCardMobile ex={ex} /></ExampleColumn>
-      </div>
-
       {/* CTA */}
       <div style={{ padding: "0 22px 22px", position: "relative", zIndex: 1 }}>
         <button
@@ -784,6 +777,13 @@ function LandingMobile({
           </div>
         ) : null}
       </div>
+      {/* examples sit below Start so the button is on the first screen */}
+      <div
+        style={{ padding: "0 22px 22px", position: "relative", zIndex: 1 }}
+      >
+        <ExampleColumn ex={ex} idx={exIdx} setIdx={setExIdx}><SampleCardMobile ex={ex} /></ExampleColumn>
+      </div>
+
     </div>
   );
 }
