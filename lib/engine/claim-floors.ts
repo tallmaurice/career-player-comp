@@ -12,6 +12,7 @@ import type { Comp, QuizAnswers } from "@/lib/types";
 import { QUESTIONS } from "@/lib/types";
 import { sentenceSpans, getAt, prosePaths, personPaths } from "./voice-checks";
 import type { ClaimRecord, ClaimSentence } from "./claim-check";
+import { ruleFor, citePattern } from "./answer-table";
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const DATE = /\b(?:(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+)?(19[5-9]\d|20\d\d)\b|\b(present|current|now)\b/gi;
@@ -202,83 +203,53 @@ export function durationClaims(comp: Comp, careerText: string, sents: ClaimSente
 
 // ---- Quiz answers turned around -------------------------------------------------
 
-// For each answer with a fixed wording: statements that reverse it. Only sentences about the person count,
-// and a sentence that cites the answer itself ("you say you coach them up, the tape...") is the scout
-// reading the gap, which the product allows.
-const REVERSALS: Array<{ answer: RegExp; bad: RegExp[] }> = [
-  {
-    answer: /coach them up/i,
-    bad: [
-      /\b(?:rather than|instead of|not|never|without|over|n[o']t)\s+(?:\w+\s+){0,2}?coach(?:ing|ed|es)?\b/i,
-      /\breplac\w*\b[^.]{0,40}\b(?:rather than|instead of)\b/i,
-      /\b(?:cuts?|fires?|replaces?|swaps? out|trades? away|benches)\s+(?:the\s+)?(?:weak|struggling|slow|underperform\w*)\b/i,
-      /\bnever coach/i,
-    ],
-  },
-  {
-    answer: /say it to their face/i,
-    bad: [/\b(?:avoids?|ducks?|dodges?|skips?)\s+(?:the\s+)?(?:conflict|confrontation|hard conversations?)\b/i, /\bgo(?:es)? over (?:their|people'?s|someone'?s) heads?\b/i, /\bquietly cover/i],
-  },
-  {
-    answer: /go over their head/i,
-    bad: [/\bsays? it to (?:their|the|your|his|her) face\b/i, /\bnever go(?:es)? over\b/i],
-  },
-  {
-    answer: /quietly cover it/i,
-    bad: [/\bsays? it to (?:their|the) face\b/i, /\bconfronts? (?:them|people|it) (?:head-on|directly)\b/i],
-  },
-  {
-    answer: /stay out of it/i,
-    bad: [/\bsteps? in\b/i, /\bcoach(?:es|ed)? (?:them|people) up\b/i, /\bsays? it to (?:their|the) face\b/i],
-  },
-  {
-    // "They think I love this, I'm just good at it": she does not say she loves it.
-    answer: /think I love this/i,
-    bad: [/\b(?:says?|claims?|insists?)\s+(?:she|he|you|they)\s+loves?\b/i, /\byou love (?:the|this|it|your)\b/i],
-  },
-  {
-    // "They think I run more than I do": others think it; the person does not claim it.
-    answer: /think I run more than I do/i,
-    bad: [/\byou (?:say|claim|think|insist|believe)\s+you run (?:more|the whole|everything)\b/i, /\bself-report says you run more\b/i,
-      // 12/17 r5c: "You say you're the one who runs the place" (screenshot), "You think the credit lands on you for
-      // more than you did" (report). Others overrate her; she doesn't.
-      /\byou (?:say|claim|think|insist|believe|tell people)\s+you(?:['’]re| are)\s+(?:the one|the person|who)\b[^.]{0,12}\bruns?\b/i,
-      /\byou think\b[^.]{0,40}\bmore than you (?:do|did)\b/i],
-  },
-  {
-    // "They think I have a plan, I'm improvising": the person says improvising; others see a plan.
-    answer: /think I have a plan, I'm improvising/i,
-    bad: [
-      // 12/17 r5c final run (cook): "still describe every rung as a plan" (screenshot), "Says there's a plan" (badge),
-      // "You may think of yourself as the one with the plan" (report).
-      /\bdescrib\w*\b[^.]{0,40}\bas (?:a|the|your) plan\b/i, /\bsays?\s+(?:there['’]s|there is|he has|she has|you have|they have|it['’]s)\s+(?:a|the) plan\b/i,
-      /\byou (?:may |might |probably )?(?:think|see) of yourself as\b[^.]{0,30}\bplan\b/i,
-      /\bcalls? (?:it|the \w+) a plan\b/i, /\byou (?:describe|call|frame|pitch|sell)\b[^.]{0,40}\bas a plan\b/i, /\byou (?:say|claim|insist)\b[^.]{0,20}\b(?:planned|a plan|the plan)\b/i, /\bself-image\b[^.]{0,30}\b(?:strategist|planner)\b/i, /\byour confidence says you planned\b/i],
-  },
-  {
-    answer: /think I'm chill, I'm keeping score/i,
-    bad: [/\byou (?:say|claim|insist)\s+you(?:'re| are) chill\b/i],
-  },
-];
+// The table of reversals lives in answer-table.ts: one rule per option, all 40.
 
 const CITES_ANSWER = /\byou (?:say|said|told|answered|picked|chose|claim|insist|describe yourself)\b|\byour (?:answer|quiz|pick)\b|\bself-report\b/i;
+
+// A sentence that cites the answer and then reads the gap ("you say you coach them up, the tape shows replaced") may state
+// the opposite after the cite. A reversal inside the cite's own clause ("you say you underestimate yourself") may not.
+function readsTheGap(text: string, at: number, len: number): boolean {
+  const cites = [...text.matchAll(new RegExp(CITES_ANSWER.source, "gi"))];
+  if (!cites.length) return false;
+  for (const c of cites) {
+    const end = c.index! + c[0].length;
+    if (end <= at && !/[,;:.]/.test(text.slice(end, at)) && at - end < 60) return false;
+    if (c.index! < at + len && end > at) return false; // the match is itself the cite
+  }
+  return true;
+}
+
+// "they think you love the work": the stance belongs to other people, which is what the answer says.
+function othersFrame(text: string, at: number): boolean {
+  return /\b(?:they|people|others|everyone|everybody|folks|colleagues|coworkers|assum\w+|expect\w*)\b[^,;.:]*$/i.test(text.slice(Math.max(0, at - 35), at));
+}
 
 export function answerClaims(comp: Comp, answers: Partial<QuizAnswers>, sents: ClaimSentence[]): ClaimRecord[] {
   const given = Object.entries(answers).filter(([, v]) => typeof v === "string" && v.trim()) as Array<[string, string]>;
   const out: ClaimRecord[] = [];
   for (const [q, a] of given) {
-    for (const r of REVERSALS.filter((x) => x.answer.test(a))) {
-      for (const x of sents) {
-        if (!aboutPerson(comp, x.path, x.text) && !/^badges\./.test(x.path)) continue;
-        for (const re of r.bad) {
+    const n = Number(q.slice(1));
+    const rule = ruleFor(n, a);
+    if (!rule) continue;
+    const cite = citePattern(rule);
+    for (const x of sents) {
+      if (!aboutPerson(comp, x.path, x.text) && !/^badges\./.test(x.path)) continue;
+      let span: string | null = null;
+      // A quoted answer followed by a different stance ("you say you cover for them" when the answer was "coach them up").
+      const cm = cite?.exec(x.text);
+      if (cm) span = cm[0];
+      else {
+        for (const re of rule.bad ?? []) {
           const m = re.exec(x.text);
           if (!m) continue;
           // A cite of the answer is the scout reading the gap, unless the reversal itself is the cite.
-          if (CITES_ANSWER.test(x.text) && !/\byou (?:say|claim|describe|call|frame|insist)/i.test(m[0])) continue;
-          out.push({ s: x.s, path: x.path, sentence: x.text, claim: `turns around the quiz answer "${a}"`, kind: "contradicted", ok: false, span: m[0], why: `their answer (${QUESTIONS[Number(q.slice(1)) - 1]?.section?.toLowerCase() ?? q}) is "${a}"` });
+          if (readsTheGap(x.text, m.index, m[0].length) || othersFrame(x.text, m.index)) continue;
+          span = m[0];
           break;
         }
       }
+      if (span) out.push({ s: x.s, path: x.path, sentence: x.text, claim: `turns around the quiz answer "${a}"`, kind: "contradicted", ok: false, span, why: `their answer (${QUESTIONS[n - 1]?.section?.toLowerCase() ?? q}) is "${a}"` });
     }
   }
   return out;
