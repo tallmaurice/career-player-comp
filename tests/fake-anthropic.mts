@@ -9,6 +9,8 @@ type Fake = {
   claims?: string | Error | ((user: string, system?: string) => string | Error);
   // The rewrite desk's reply (a field written again whole).
   rewrite?: string | Error;
+  // The report call itself fails with this.
+  streamError?: Error;
 };
 const fake = (): Fake => (globalThis as any).__fake;
 const reply = (text: string) => ({ content: [{ type: "text", text }] });
@@ -18,6 +20,8 @@ export default class Anthropic {
   messages = {
     stream: (params: any) => {
       fake().calls.push({ kind: "stream", params });
+      const s = fake().streamError;
+      if (s) throw s;
       return { finalMessage: async () => reply(fake().comp) };
     },
     create: async (params: any) => {

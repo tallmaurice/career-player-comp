@@ -622,14 +622,16 @@ export async function POST(req: Request): Promise<Response> {
     const creditsDead =
       upstreamStatus === 401 ||
       ((upstreamStatus === 400 || upstreamStatus === 402) &&
-        /credit|billing|balance/i.test(upstreamMsg));
+        /credit|billing|balance|usage limit/i.test(upstreamMsg));
     if (creditsDead) {
       return Response.json(
         {
           error: "The scouts are out for the day. Back tomorrow.",
-          reason: "daily_cap",
+          // Not "daily_cap": that page offers a $2 pass, and a pass bought
+          // now would hit the same dead key.
+          reason: "upstream_down",
         },
-        { status: 429 },
+        { status: 503 },
       );
     }
     return Response.json(
