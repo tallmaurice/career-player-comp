@@ -1433,7 +1433,8 @@ function CardTilt({
         className="tilt-card paper-card"
         style={mobile ? { padding: "26px 22px" } : { width: 580, padding: "44px 42px" }}
       >
-        <div className="stamp" style={mobile ? { top: 12, right: 12 } : undefined}>
+        {/* phone: the stamp sits in the flow, as on the landing's example card. Absolute, it printed over the eyebrow and FILE No. */}
+        <div className="stamp" style={mobile ? { position: "static", display: "inline-block", marginBottom: 14 } : undefined}>
           <span className="dept">SCOUTING DEPT.</span>
           <span className="cls">{mobile ? "CLASS A" : "CLASS A · CONFIDENTIAL"}</span>
         </div>
