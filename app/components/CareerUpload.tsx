@@ -577,7 +577,7 @@ export default function CareerUpload({
                           : fileStatus === "olddoc"
                             ? "That's the old Word format (.doc) — re-save it as .docx or PDF first. "
                             : "Something went wrong reading that file. "}
-                      Or paste your work history in the box on the right instead.
+                      Or paste your work history in the paste box instead.
                     </div>
                   )}
                 </>
