@@ -634,23 +634,11 @@ export default function Results({
                 color: "#211e17",
                 textTransform: "uppercase",
                 letterSpacing: "-0.005em",
-                margin: "0 0 20px",
+                margin: "0 0 30px",
               }}
             >
               {comp.why_this_player}
             </h2>
-            {/* prose para 1 = card_summary (the on-card summary, echoed here).
-                Annotation prose dropped another step (13 -> 12px) so the column
-                sits below the full report in the reading hierarchy. */}
-            <p
-              style={{
-                font: "400 12px/1.65 'Inter'",
-                color: "#4a463d",
-                margin: "0 0 30px",
-              }}
-            >
-              {comp.card_summary}
-            </p>
             {/* Best Team Fit moved to its own wide section below (DepthSection). */}
 
             {/* grade bars (per-user; see buildGradeBars) */}
@@ -1029,7 +1017,7 @@ export default function Results({
 
         {/* scout's note — BELOW the card on mobile (card-first order).
             Headline scaled DOWN (30 -> 25px) and lightened (700 -> 600) to
-            mirror desktop; the on-card summary echoes here as the verdict prose. */}
+            mirror desktop. The summary prints on the card only, never again here. */}
         <div style={{ padding: "26px 22px 4px" }}>
           <div
             style={{
@@ -1046,20 +1034,11 @@ export default function Results({
               font: "600 25px/1.06 'Barlow Condensed'",
               textTransform: "uppercase",
               letterSpacing: "-0.005em",
-              margin: "0 0 12px",
+              margin: 0,
             }}
           >
             {comp.why_this_player}
           </h2>
-          <p
-            style={{
-              font: "400 12px/1.6 'Inter'",
-              color: "#4a463d",
-              margin: 0,
-            }}
-          >
-            {comp.card_summary}
-          </p>
         </div>
 
         {/* grade bars (per-user; see buildGradeBars) */}

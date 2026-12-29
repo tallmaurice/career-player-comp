@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, ChangeEvent, MouseEvent } from "react";
 import type { OptionalTextProps } from "@/lib/types";
 import { useIsMobile } from "@/lib/useIsMobile";
@@ -108,19 +108,22 @@ export default function OptionalText({
 
   // Persistent muted example beneath the textarea, cycling through the rotation
   // every 3.5s so users see the range, not just one frozen line.
+  // The line already in the box is left out, so it never shows twice.
+  const rotation = useMemo(
+    () => (examples ?? []).filter((e) => e !== placeholder),
+    [examples, placeholder],
+  );
   const [exIdx, setExIdx] = useState(0);
   useEffect(() => {
-    if (!examples || examples.length <= 1) return;
+    if (rotation.length <= 1) return;
     const id = setInterval(
-      () => setExIdx((i) => (i + 1) % examples.length),
+      () => setExIdx((i) => (i + 1) % rotation.length),
       3500,
     );
     return () => clearInterval(id);
-  }, [examples]);
+  }, [rotation]);
   const exampleLine =
-    examples && examples.length > 0
-      ? `e.g. ${examples[exIdx % examples.length]}`
-      : "";
+    rotation.length > 0 ? `e.g. ${rotation[exIdx % rotation.length]}` : "";
 
   // Step-progress dots (filled green, current pulses, trailing faint slot).
   const dots = [];
