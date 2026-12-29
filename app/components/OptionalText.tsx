@@ -174,11 +174,12 @@ export default function OptionalText({
               font: `500 12px ${MONO}`,
               letterSpacing: "0.14em",
               borderRadius: 4,
+              whiteSpace: "nowrap",
             }}
           >
             &larr; BACK
           </button>
-          <div style={{ font: `500 12px ${MONO}`, color: "#6b655a", letterSpacing: "0.22em" }}>
+          <div style={{ font: `500 12px ${MONO}`, color: "#6b655a", letterSpacing: "0.12em", whiteSpace: "nowrap" }}>
             {cfg.counter}
           </div>
           <div style={{ width: 46 }} />

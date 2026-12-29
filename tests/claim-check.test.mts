@@ -486,9 +486,9 @@ test("backstop never pads: a lone WHY line a code floor proves wrong in every ve
   c.why_this_player = "Payton ran one franchise for eighteen years, the way you ran the line for 120 covers.";
   const recs = [{ s: 1, path: "why_this_player", sentence: c.why_this_player, claim: "eighteen years", span: "eighteen years", kind: "duration", ok: false, floor: true }];
   const { comp, kept } = cc.backstopClaims(c, recs, COOK);
-  assert.equal(comp.why_this_player, "");
+  assert.ok(comp.why_this_player.trim().length > 10 && !COOK.includes(comp.why_this_player.replace(/\.$/, "")), comp.why_this_player); // the fact-built sentence, never a bullet
   assert.ok(!COOK.includes("Ran the line") || !JSON.stringify(comp).includes("Ran the line on dinner service"));
-  assert.match(kept.find((k: Comp) => k.path === "why_this_player").why, /left empty/);
+  assert.match(kept.find((k: Comp) => k.path === "why_this_player").why, /plain sentence|left empty/);
 });
 
 // ---- Round 5: headline fields never get a résumé bullet ----
@@ -538,10 +538,10 @@ test("headline: a sentence three reads flag never ships, even when every version
   const { comp, kept } = cc.backstopClaims(now, recs, COOK, [now, draft]);
   assert.equal(comp.screenshot_line, "A cardiac nurse who now runs patient flow for 310 beds.");
   assert.ok(kept.some((k: Comp) => /borrowed/.test(k.why)));
-  // Any other headline field in the same spot is left empty, never given a bullet.
+  // Any other headline field in the same spot is filled from the facts, never given a bullet.
   const w = { ...structuredClone(draft), why_this_player: "You say you run less than you do." };
   const r2 = cc.backstopClaims(w, [{ ...recs[0], path: "why_this_player", sentence: w.why_this_player }], COOK);
-  assert.equal(r2.comp.why_this_player, "");
+  assert.ok(r2.comp.why_this_player.trim().length > 10 && !COOK.includes(r2.comp.why_this_player.replace(/\.$/, "")));
 });
 
 test("headline: a borrowed screenshot sentence is moved, never shown twice; a duplicate elsewhere is skipped; nothing clean means empty (cook live 12/17)", () => {
@@ -563,7 +563,7 @@ test("headline: a borrowed screenshot sentence is moved, never shown twice; a du
   // Only one sentence in the card: borrowing would show it twice, so the field is empty.
   const d3 = { ...structuredClone(draft), card_summary: A };
   const r3 = cc.backstopClaims(d3, rec, COOK);
-  assert.equal(r3.comp.screenshot_line, "");
+  assert.ok(r3.comp.screenshot_line.trim().length > 10 && r3.comp.screenshot_line !== A); // never empty: built from the facts
   assert.equal(r3.comp.card_summary, A);
 });
 
@@ -663,11 +663,11 @@ test("runClaimStage: when the rewrite still carries the fact, the backstop never
   const st = await cc.runClaimStage(c, COOK, {}, async () => '{"facts":[]}', async (comp: Comp) => comp, {
     rewrite: async () => JSON.stringify({ "1": "Dishwasher to owner in nearly two decades, one restaurant standing." }),
   });
-  assert.ok(!/eighteen|two decades/.test(st.comp.why_this_player), st.comp.why_this_player);
+  assert.ok(!/eighteen years|two decades/.test(st.comp.why_this_player), st.comp.why_this_player);
   assert.ok(st.rewrite.verify.some((r: Comp) => r.span === "nearly two decades"));
-  // Every version has a code-floor span error in its only sentence: the field is left empty, not given a bullet.
-  assert.equal(st.comp.why_this_player, "");
-  assert.ok(st.kept.some((k: Comp) => k.path === "why_this_player" && /left empty/.test(k.why)));
+  // Every version has a code-floor span error in its only sentence: the field gets the fact-built sentence, not a bullet.
+  assert.ok(st.comp.why_this_player.trim().length > 10 && !COOK.includes(st.comp.why_this_player.replace(/\.$/, "")));
+  assert.ok(st.kept.some((k: Comp) => k.path === "why_this_player" && /plain sentence|left empty/.test(k.why)));
   // The same chain in a season stat line still lands on the résumé's own line.
   const s = blank();
   s.season_stats[0].line = "Dishwasher to owner in eighteen years, one restaurant standing.";

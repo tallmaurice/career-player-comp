@@ -111,3 +111,17 @@ test("daily spend cap default keeps about $47 a day at the measured 11c a run (6
   const dollars = n * (0.067 + 0.043);
   assert.ok(dollars > 44 && dollars < 50, `cap ${n} runs = $${dollars.toFixed(2)}`);
 });
+
+test("a dead key, an empty balance or a usage limit never shows the page that sells a pass", async () => {
+  for (const [status, message] of [
+    [401, "invalid x-api-key"],
+    [400, "Your credit balance is too low"],
+    [400, "You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC."],
+  ] as const) {
+    fake().streamError = Object.assign(new Error(message), { status });
+    const res = await post("Editor at a newspaper, 2015 to 2020.");
+    const body = await res.json();
+    assert.equal(res.status, 503, message);
+    assert.equal(body.reason, "upstream_down", message);
+  }
+});

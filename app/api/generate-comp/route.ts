@@ -26,6 +26,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { Comp, QuizAnswers } from "@/lib/types";
 import { finalizeFacts } from "@/lib/engine/report-facts";
 import { SYSTEM_STRING, buildUserMessage, parseComp, PLAYER_POOL } from "@/lib/engine";
+import { freeHours, etHourOf, isOutsideFreeHours } from "@/lib/hours";
 import { retrieveCandidates } from "@/lib/engine/retrieval";
 import { runVoiceRepair, type RepairItem } from "@/lib/engine/voice-checks";
 import { runClaimStage, type ClaimStage } from "@/lib/engine/claim-check";
@@ -104,16 +105,10 @@ const DAILY_SPEND_CAP = Number(process.env.DAILY_SPEND_CAP ?? 425);
 // Free-room HOURS (ET): open 8am, close 8pm — a clean 12-hour window. Overnight = lowest-value free
 // distribution at the priciest per-run (cold cache); the $2 valve stays on
 // 24/7. Env-tunable: FREE_OPEN_HOUR / FREE_CLOSE_HOUR.
-const FREE_OPEN_HOUR = Number(process.env.FREE_OPEN_HOUR ?? 8);
-const FREE_CLOSE_HOUR = Number(process.env.FREE_CLOSE_HOUR ?? 20);
+const { open: FREE_OPEN_HOUR, close: FREE_CLOSE_HOUR, nightGateAfter: NIGHT_GATE_AFTER } = freeHours();
 
 function etHour(): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    hour: "2-digit",
-    hour12: false,
-  }).formatToParts(new Date());
-  return Number(parts.find((x) => x.type === "hour")?.value ?? "12") % 24;
+  return etHourOf(new Date());
 }
 
 // The "scout day" rolls at 8:00am EASTERN, not midnight UTC — so the free
@@ -211,12 +206,21 @@ async function checkLimits(ip: string): Promise<LimitState> {
     // After-hours: free room is closed outside open hours; paid passes bypass
     // checkLimits entirely, so the $2 lane stays open all night.
     const h = etHour();
-    if (h < FREE_OPEN_HOUR || h >= FREE_CLOSE_HOUR) {
-      return { rateLimited: false, spendExhausted: false, afterHours: true };
+    const closedByClock = isOutsideFreeHours(h, FREE_OPEN_HOUR, FREE_CLOSE_HOUR);
+    const spendKey = `cpc:spend:${scoutDay()}`;
+    if (closedByClock) {
+      // Night-open is OFF unless NIGHT_GATE_AFTER is set (then the room stays
+      // open at night until that many free reports ran in the scout day).
+      if (NIGHT_GATE_AFTER === null) {
+        return { rateLimited: false, spendExhausted: false, afterHours: true };
+      }
+      const soFar = Number((await redis.get(spendKey)) ?? 0);
+      if (soFar >= NIGHT_GATE_AFTER) {
+        return { rateLimited: false, spendExhausted: false, afterHours: true };
+      }
     }
 
     // Global daily spend kill-switch: a per-UTC-day counter.
-    const spendKey = `cpc:spend:${scoutDay()}`;
     const count = await redis.incr(spendKey);
     if (count === 1) {
       await redis.expire(spendKey, 60 * 60 * 48);
@@ -618,14 +622,16 @@ export async function POST(req: Request): Promise<Response> {
     const creditsDead =
       upstreamStatus === 401 ||
       ((upstreamStatus === 400 || upstreamStatus === 402) &&
-        /credit|billing|balance/i.test(upstreamMsg));
+        /credit|billing|balance|usage limit/i.test(upstreamMsg));
     if (creditsDead) {
       return Response.json(
         {
           error: "The scouts are out for the day. Back tomorrow.",
-          reason: "daily_cap",
+          // Not "daily_cap": that page offers a $2 pass, and a pass bought
+          // now would hit the same dead key.
+          reason: "upstream_down",
         },
-        { status: 429 },
+        { status: 503 },
       );
     }
     return Response.json(

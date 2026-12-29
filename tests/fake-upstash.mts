@@ -11,6 +11,9 @@ export class Ratelimit {
 }
 export class Redis {
   constructor(_opts: unknown) {}
+  async get(_key: string) {
+    return (globalThis as any).__counter ?? null;
+  }
   async incr(_key: string) {
     return 1;
   }

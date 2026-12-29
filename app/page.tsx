@@ -34,6 +34,7 @@ import QuizQuestion from "./components/QuizQuestion";
 import OptionalText from "./components/OptionalText";
 import ScoutingRoom from "./components/ScoutingRoom";
 import Results from "./components/Results";
+import { trackStep, turnedAwayRoute } from "@/lib/funnel";
 
 const TOTAL_QUESTIONS = QUESTIONS.length; // 8
 const AUTO_ADVANCE_MS = 320; // brief pause so the "[ SELECTED ]" state registers
@@ -128,6 +129,7 @@ export default function Page() {
         : new Promise<void>((r) => setTimeout(r, MIN_LOADING_MS - elapsed));
     };
 
+    trackStep("/asked");
     try {
       const res = await fetch("/api/generate-comp", {
         method: "POST",
@@ -148,6 +150,7 @@ export default function Page() {
       if (!res.ok || !data?.comp) {
         await holdMin();
         if (stale()) return;
+        trackStep(turnedAwayRoute(data?.reason));
         setErrorReason(data?.reason ?? null);
         setError(
           data?.error ??
@@ -202,12 +205,14 @@ export default function Page() {
   // ---- per-screen handlers --------------------------------------------------
 
   const onStart = useCallback(() => {
+    trackStep("/started");
     setQIndex(0);
     patch({ screen: "upload" });
   }, [patch]);
 
   const onUploadContinue = useCallback(
-    (careerText: string) => {
+    (careerText: string, source?: "file" | "typed") => {
+      trackStep(`/added-career/${source ?? "typed"}`);
       setQIndex(0);
       patch({ careerText, screen: "quiz" });
     },

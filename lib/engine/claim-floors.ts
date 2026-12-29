@@ -12,6 +12,8 @@ import type { Comp, QuizAnswers } from "@/lib/types";
 import { QUESTIONS } from "@/lib/types";
 import { sentenceSpans, getAt, prosePaths, personPaths } from "./voice-checks";
 import type { ClaimRecord, ClaimSentence } from "./claim-check";
+import { careerYears } from "./report-facts";
+import { ruleFor, citePattern } from "./answer-table";
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const DATE = /\b(?:(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+)?(19[5-9]\d|20\d\d)\b|\b(present|current|now)\b/gi;
@@ -202,83 +204,53 @@ export function durationClaims(comp: Comp, careerText: string, sents: ClaimSente
 
 // ---- Quiz answers turned around -------------------------------------------------
 
-// For each answer with a fixed wording: statements that reverse it. Only sentences about the person count,
-// and a sentence that cites the answer itself ("you say you coach them up, the tape...") is the scout
-// reading the gap, which the product allows.
-const REVERSALS: Array<{ answer: RegExp; bad: RegExp[] }> = [
-  {
-    answer: /coach them up/i,
-    bad: [
-      /\b(?:rather than|instead of|not|never|without|over|n[o']t)\s+(?:\w+\s+){0,2}?coach(?:ing|ed|es)?\b/i,
-      /\breplac\w*\b[^.]{0,40}\b(?:rather than|instead of)\b/i,
-      /\b(?:cuts?|fires?|replaces?|swaps? out|trades? away|benches)\s+(?:the\s+)?(?:weak|struggling|slow|underperform\w*)\b/i,
-      /\bnever coach/i,
-    ],
-  },
-  {
-    answer: /say it to their face/i,
-    bad: [/\b(?:avoids?|ducks?|dodges?|skips?)\s+(?:the\s+)?(?:conflict|confrontation|hard conversations?)\b/i, /\bgo(?:es)? over (?:their|people'?s|someone'?s) heads?\b/i, /\bquietly cover/i],
-  },
-  {
-    answer: /go over their head/i,
-    bad: [/\bsays? it to (?:their|the|your|his|her) face\b/i, /\bnever go(?:es)? over\b/i],
-  },
-  {
-    answer: /quietly cover it/i,
-    bad: [/\bsays? it to (?:their|the) face\b/i, /\bconfronts? (?:them|people|it) (?:head-on|directly)\b/i],
-  },
-  {
-    answer: /stay out of it/i,
-    bad: [/\bsteps? in\b/i, /\bcoach(?:es|ed)? (?:them|people) up\b/i, /\bsays? it to (?:their|the) face\b/i],
-  },
-  {
-    // "They think I love this, I'm just good at it": she does not say she loves it.
-    answer: /think I love this/i,
-    bad: [/\b(?:says?|claims?|insists?)\s+(?:she|he|you|they)\s+loves?\b/i, /\byou love (?:the|this|it|your)\b/i],
-  },
-  {
-    // "They think I run more than I do": others think it; the person does not claim it.
-    answer: /think I run more than I do/i,
-    bad: [/\byou (?:say|claim|think|insist|believe)\s+you run (?:more|the whole|everything)\b/i, /\bself-report says you run more\b/i,
-      // 12/17 r5c: "You say you're the one who runs the place" (screenshot), "You think the credit lands on you for
-      // more than you did" (report). Others overrate her; she doesn't.
-      /\byou (?:say|claim|think|insist|believe|tell people)\s+you(?:['’]re| are)\s+(?:the one|the person|who)\b[^.]{0,12}\bruns?\b/i,
-      /\byou think\b[^.]{0,40}\bmore than you (?:do|did)\b/i],
-  },
-  {
-    // "They think I have a plan, I'm improvising": the person says improvising; others see a plan.
-    answer: /think I have a plan, I'm improvising/i,
-    bad: [
-      // 12/17 r5c final run (cook): "still describe every rung as a plan" (screenshot), "Says there's a plan" (badge),
-      // "You may think of yourself as the one with the plan" (report).
-      /\bdescrib\w*\b[^.]{0,40}\bas (?:a|the|your) plan\b/i, /\bsays?\s+(?:there['’]s|there is|he has|she has|you have|they have|it['’]s)\s+(?:a|the) plan\b/i,
-      /\byou (?:may |might |probably )?(?:think|see) of yourself as\b[^.]{0,30}\bplan\b/i,
-      /\bcalls? (?:it|the \w+) a plan\b/i, /\byou (?:describe|call|frame|pitch|sell)\b[^.]{0,40}\bas a plan\b/i, /\byou (?:say|claim|insist)\b[^.]{0,20}\b(?:planned|a plan|the plan)\b/i, /\bself-image\b[^.]{0,30}\b(?:strategist|planner)\b/i, /\byour confidence says you planned\b/i],
-  },
-  {
-    answer: /think I'm chill, I'm keeping score/i,
-    bad: [/\byou (?:say|claim|insist)\s+you(?:'re| are) chill\b/i],
-  },
-];
+// The table of reversals lives in answer-table.ts: one rule per option, all 40.
 
 const CITES_ANSWER = /\byou (?:say|said|told|answered|picked|chose|claim|insist|describe yourself)\b|\byour (?:answer|quiz|pick)\b|\bself-report\b/i;
+
+// A sentence that cites the answer and then reads the gap ("you say you coach them up, the tape shows replaced") may state
+// the opposite after the cite. A reversal inside the cite's own clause ("you say you underestimate yourself") may not.
+function readsTheGap(text: string, at: number, len: number): boolean {
+  const cites = [...text.matchAll(new RegExp(CITES_ANSWER.source, "gi"))];
+  if (!cites.length) return false;
+  for (const c of cites) {
+    const end = c.index! + c[0].length;
+    if (end <= at && !/[,;:.]/.test(text.slice(end, at)) && at - end < 60) return false;
+    if (c.index! < at + len && end > at) return false; // the match is itself the cite
+  }
+  return true;
+}
+
+// "they think you love the work": the stance belongs to other people, which is what the answer says.
+function othersFrame(text: string, at: number): boolean {
+  return /\b(?:they|people|others|everyone|everybody|folks|colleagues|coworkers|assum\w+|expect\w*)\b[^,;.:]*$/i.test(text.slice(Math.max(0, at - 35), at));
+}
 
 export function answerClaims(comp: Comp, answers: Partial<QuizAnswers>, sents: ClaimSentence[]): ClaimRecord[] {
   const given = Object.entries(answers).filter(([, v]) => typeof v === "string" && v.trim()) as Array<[string, string]>;
   const out: ClaimRecord[] = [];
   for (const [q, a] of given) {
-    for (const r of REVERSALS.filter((x) => x.answer.test(a))) {
-      for (const x of sents) {
-        if (!aboutPerson(comp, x.path, x.text) && !/^badges\./.test(x.path)) continue;
-        for (const re of r.bad) {
+    const n = Number(q.slice(1));
+    const rule = ruleFor(n, a);
+    if (!rule) continue;
+    const cite = citePattern(rule);
+    for (const x of sents) {
+      if (!aboutPerson(comp, x.path, x.text) && !/^badges\./.test(x.path)) continue;
+      let span: string | null = null;
+      // A quoted answer followed by a different stance ("you say you cover for them" when the answer was "coach them up").
+      const cm = cite?.exec(x.text);
+      if (cm) span = cm[0];
+      else {
+        for (const re of rule.bad ?? []) {
           const m = re.exec(x.text);
           if (!m) continue;
           // A cite of the answer is the scout reading the gap, unless the reversal itself is the cite.
-          if (CITES_ANSWER.test(x.text) && !/\byou (?:say|claim|describe|call|frame|insist)/i.test(m[0])) continue;
-          out.push({ s: x.s, path: x.path, sentence: x.text, claim: `turns around the quiz answer "${a}"`, kind: "contradicted", ok: false, span: m[0], why: `their answer (${QUESTIONS[Number(q.slice(1)) - 1]?.section?.toLowerCase() ?? q}) is "${a}"` });
+          if (readsTheGap(x.text, m.index, m[0].length) || othersFrame(x.text, m.index)) continue;
+          span = m[0];
           break;
         }
       }
+      if (span) out.push({ s: x.s, path: x.path, sentence: x.text, claim: `turns around the quiz answer "${a}"`, kind: "contradicted", ok: false, span, why: `their answer (${QUESTIONS[n - 1]?.section?.toLowerCase() ?? q}) is "${a}"` });
     }
   }
   return out;
@@ -465,8 +437,11 @@ function matches(t: NumberToken, values: number[]): boolean {
 }
 
 /** Engine-assigned numbers (OVR, POT, the stat line, contract, draft slot, the season rows' years). */
-function engineNumbers(comp: Comp): number[] {
-  const c = comp as Comp & Record<string, unknown>;
+function engineNumbers(comp: Comp, noSpan = false): number[] {
+  const c0 = comp as Comp & Record<string, unknown>;
+  // With no career span from the dates, the model's own seasons number and year rows are not support for the prose
+  // ("Twenty-five years on one post" was backed by its own stat line, 12/18).
+  const c = noSpan ? { ...c0, stat_line: { ...comp.stat_line, seasons: "" }, season_stats: [] } as typeof c0 : c0;
   const bits = [c.ovr, c.pot, c.stat_line, (c.contract as { value?: unknown; years?: unknown } | undefined)?.value, (c.contract as { years?: unknown } | undefined)?.years, (c.draft as { pick?: unknown } | undefined)?.pick, c.position_era, c.grades,
     ...(c.season_stats ?? []).map((s) => `${s.year} ${s.team}`)];
   return bits.flatMap((b) => numberTokens(typeof b === "string" || typeof b === "number" ? String(b) : JSON.stringify(b ?? "")).map((t) => t.value));
@@ -495,7 +470,7 @@ export function numberClaims(comp: Comp, careerText: string, answers: Partial<Qu
   // A percentage matches only a percentage (or a change worked out from two figures); a count only a count.
   const resumeDurations = durations(careerText).map((d) => d.n);
   const kin = (t: NumberToken) => occ.filter((o) => o.pct === t.pct).map((o) => o.value);
-  const engine = engineNumbers(comp);
+  const engine = engineNumbers(comp, careerYears(careerText, now) === null);
   const rs = roles(careerText, now);
   const N = nowParts(now);
   const nowV = N.y + (N.m - 1) / 12;
@@ -579,6 +554,33 @@ export function numberClaims(comp: Comp, careerText: string, answers: Partial<Qu
         out.push({ s: x.s, path: x.path, sentence: x.text, claim: t.raw, kind: "count", ok: false, span: t.raw, why: `the résumé and answers give no ${t.raw} (use only their own figures, or drop the number)` });
       }
     }
+  }
+  return out;
+}
+
+
+// ---- Duties the résumé doesn't give --------------------------------------------------
+
+// Verbs of teaching or training others, and the roots in the résumé or answers that would back them.
+const TEACHING = /(?<![-\w])(?:taught|teach(?:es|ing)?|trained|trains|training|mentored|mentors?|mentoring|onboard(?:ed|s|ing)?|showed (?:the )?(?:new|young|junior) \w+)\s+(?:(?:the|new|young|junior|every|other|all|incoming|rookie|green|first-year|your|his|her|their)\s+){0,2}(?!(?:eye|ear|hands?|mind|nose|it|that|this|what|how|on|for|to)\b)[\w-]+/i;
+const TEACH_SUPPORT = /\b(?:teach\w*|taught|instruct\w*|educat\w*|tutor\w*|train\w*|mentor\w*|onboard\w*|orient\w*)\b/i;
+const CUSTOMERS = /\b(?:customers?|clients?)\b/i;
+const CUSTOMER_SUPPORT = /\b(?:customers?|clients?|guests?|patients?|patrons?|buyers?|homeowners?|riders?|passengers?|shoppers?|callers?)\b/i;
+
+/** Code floor for duties and scenes the résumé and answers never give: teaching or training others, and dealing
+ *  with customers or clients, stated about the person. Soft reads stay; a verb with no root of it anywhere in
+ *  the résumé or answers is an invented duty ("taught new aides and RNs", "Including The Customer", 12/18). */
+export function dutyClaims(comp: Comp, careerText: string, answers: Partial<QuizAnswers>, sents: ClaimSentence[]): ClaimRecord[] {
+  const source = [careerText, ...Object.values(answers).filter((v): v is string => typeof v === "string")].join("\n");
+  const taught = TEACH_SUPPORT.test(source);
+  const served = CUSTOMER_SUPPORT.test(source);
+  const out: ClaimRecord[] = [];
+  for (const x of sents) {
+    if (!aboutPerson(comp, x.path, x.text)) continue;
+    const t = !taught ? TEACHING.exec(x.text) : null;
+    if (t) out.push({ s: x.s, path: x.path, sentence: x.text, claim: `${t[0]} (teaching or training others)`, kind: "duty", ok: false, span: t[0], why: "the résumé and answers never say they taught or trained anyone" });
+    const c = !served ? CUSTOMERS.exec(x.text) : null;
+    if (c) out.push({ s: x.s, path: x.path, sentence: x.text, claim: `${c[0]} (dealing with customers)`, kind: "duty", ok: false, span: c[0], why: "the résumé and answers never mention customers or clients" });
   }
   return out;
 }

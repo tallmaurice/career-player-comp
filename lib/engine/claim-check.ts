@@ -10,10 +10,12 @@
 // =============================================================================
 
 import type { Comp, QuizAnswers } from "@/lib/types";
-import { todayLine, careerSpanLine } from "./index";
+import { todayLine, careerSpanLine, noSpanLine } from "./index";
 import { sentenceSpans, getAt, setAt, personPaths, prosePaths, inventedFacts, type RepairItem } from "./voice-checks";
 import { QUESTIONS } from "@/lib/types";
-import { durationClaims, answerClaims, numberClaims, fillerHits, roles } from "./claim-floors";
+import { careerYears, numberWord, statusForOvr, descriptorTierClash, TIER_FALLBACK, tierFamily } from "./report-facts";
+import { durationClaims, answerClaims, numberClaims, dutyClaims, fillerHits, roles } from "./claim-floors";
+import { playerClaims } from "./player-facts";
 
 export type ClaimKind = "count" | "duration" | "title" | "employer" | "superlative" | "life_event" | "contradicted";
 
@@ -63,14 +65,16 @@ HARD facts (check each one):
 - a figure reshaped: "an hour and a quarter" for a drop the résumé gives as 4.1 to 2.9 hours (1.2 hours); "a 90 percent decline" from "90% of the decline". Any figure that is not the résumé's figure is unsupported.
 - an order the dates contradict: a job "after" a degree it came before, a list joined by "then" in the wrong order. A degree with no date counts as coming before the first job; a missing date is never a reason to flag an order.
 - "nobody else", "the only", "the first", "best in the building" said of the person as fact.
+- a duty, scene or relationship attributed to the person that no résumé line and no quiz answer gives (kind "duty"): teaching or training others ("taught new aides", "trains the cooks"), people calling or routing work to them ("everyone called when it was bad", "hard calls were routed to you"), dealing with customers, patients or clients, running or closing shifts, supervising people, being where people go or drive to. The résumé's own titles and bullets, and the quiz answers read faithfully, support it; a title alone does not support a scene in it. Badge labels, strengths and season lines count here when they state such a duty.
+- a career length when the résumé gives no dates (see NO CAREER LENGTH in the message): any "N years", "N seasons", "a decade", "yrs 1-10" about the person is unsupported; so is an age used as a length.
 - a word that adds a fact the résumé doesn't give: "part-time", "solo", "from scratch", "award-winning", "district-wide", "for the whole league".
 
-NOT hard facts (never list these): character reads, motives, feelings, habits and patterns ("reads like a series of exits", "quiet refusal", "would rather nobody noticed", "plans for trouble"); a reason or cause given as the scout's take ("still standing because you keep answering the bell"); figurative images ("with a whiteboard and a rubric", "the building is on fire"); badge labels, archetype titles and nicknames; the quiz answers restated or read; sentences about the basketball player; the comparison itself; the draft pick, round, OVR, STATUS and contract tier (the engine sets those); the career length when it matches YEARS OF EXPERIENCE. A sentence framed as the scout's read ("the tape suggests", "reads like", "the scout") is soft unless the words inside it state a wrong number, title, employer, date or event. A line that restates a quiz answer as who they are ("you are the person they call in the crisis" from "they underestimate me until they need me") is soft.
+NOT hard facts (never list these): character reads, motives, feelings, habits and patterns ("reads like a series of exits", "quiet refusal", "would rather nobody noticed", "plans for trouble"); a reason or cause given as the scout's take ("still standing because you keep answering the bell"); figurative images ("with a whiteboard and a rubric", "the building is on fire"); badge labels, archetype titles and nicknames (unless one states a duty, above); the quiz answers restated or read; sentences about the basketball player; the comparison itself; the draft pick, round, OVR, STATUS and contract tier (the engine sets those); the career length when it matches YEARS OF EXPERIENCE; a character read that names no duty, scene or person. A sentence framed as the scout's read ("the tape suggests", "reads like", "the scout") is soft unless the words inside it state a wrong number, title, employer, date or event. A line that restates a quiz answer as who they are ("you are the person they call in the crisis" from "they underestimate me until they need me") is soft.
 
 Supported means the résumé or answers state it, or it follows directly from them (a count you can make from the jobs listed, a duration from the dates). A number must stay attached to what the résumé attaches it to ("90% of the decline was old articles" does not support "a 90 percent decline"). "Every", "each", "always" and "never" about their jobs are checked job by job: one counterexample in the résumé makes it unsupported. A when or an order ("in the first week", "the first thing on each desk", "then", "after") needs the résumé to give it. Read verbs strictly: "wrote" is not "owned", "worked on" is not "ran", "helped" is not "led", "rebuilt" is not "built from scratch". An age is unsupported unless the résumé gives it.
 
 Go sentence by sentence. List only the hard facts that do NOT plainly match the résumé; skip the ones that clearly do. For each, write the résumé's own words on it first, then decide. Return JSON only:
-{"facts":[{"s":<sentence number>,"span":"<exact words from that sentence, copied character for character, at most 10 words>","resume":"<what the résumé or answers say on this, 12 words max, or 'nothing'>","ok":true|false,"kind":"count|duration|title|employer|superlative|life_event|contradicted"}]}
+{"facts":[{"s":<sentence number>,"span":"<exact words from that sentence, copied character for character, at most 10 words>","resume":"<what the résumé or answers say on this, 12 words max, or 'nothing'>","ok":true|false,"kind":"count|duration|title|employer|superlative|life_event|duty|contradicted"}]}
 ok is true when, on a second look, the résumé does support it; false when it does not. If nothing is off, return {"facts":[]}.`;
 
 /** The answers desk: one narrow job, run beside the fact desk (same moment, no added wait). The fact desk
@@ -142,7 +146,7 @@ export function claimMessage(comp: Comp, careerText: string, answers: Partial<Qu
     .join("\n");
   return [
     todayLine(),
-    ...(careerText.trim() ? [careerSpanLine(careerText)].filter((l): l is string => !!l) : []),
+    ...(careerText.trim() ? [careerSpanLine(careerText), noSpanLine(careerText)].filter((l): l is string => !!l) : []),
     `RESUME:\n${careerText.trim() || "(none provided; the quiz answers are the only source)"}`,
     ...(datedLines(careerText).length ? [`DATED LINES (oldest first; spans counted for you; use these for every duration and every "then", do not redo the arithmetic):\n${datedLines(careerText).join("\n")}`] : []),
     `QUIZ ANSWERS:\n${ans || "(none)"}`,
@@ -235,6 +239,33 @@ export function survivors(comp: Comp, records: ClaimRecord[]): Array<{ path: str
       if (hit && !out.some((o) => o.path === r.path && o.text === text)) out.push({ path: r.path, text, why: r.claim });
     }
   }
+  // A sentence that would open its field (or a full_report paragraph) once the cut is made, and that points back
+  // at what was cut ("That's the crossover you keep going back to...", r6 Maurice A's card), goes with it. The field
+  // then counts as empty, so the rewrite desk writes it whole, and the backstop's headline rule covers it after.
+  for (const path of [...new Set(out.map((o) => o.path))]) {
+    const field = getAt(comp, path) as string;
+    const spans = sentenceSpans(field);
+    const cut = new Set(spans.map((sp, i) => (out.some((o) => o.path === path && o.text === field.slice(sp.start, sp.end)) ? i : -1)).filter((i) => i >= 0));
+    for (const i of dangling(field, spans, cut)) if (!cut.has(i)) out.push({ path, text: field.slice(spans[i].start, spans[i].end), why: "points back at a sentence that was cut" });
+  }
+  return out;
+}
+
+/** A sentence that opens by pointing back ("That's", "This", "It", "Which"...). */
+export const BACKREF = /^["“‘(]?(?:that|this|these|those|it|its|which|such)\b/i;
+
+/** Spans to cut, grown by every sentence that would open its field or paragraph pointing back at a cut one. A
+ *  sentence that opened the field before any cut is left alone. */
+export function dangling(field: string, spans: Array<{ start: number; end: number }>, cut: Set<number>): Set<number> {
+  const out = new Set(cut);
+  const breakBefore = (i: number) => i > 0 && /\n/.test(field.slice(spans[i - 1].end, spans[i].start));
+  for (let i = 1; i < spans.length; i++) {
+    if (out.has(i) || breakBefore(i) || !out.has(i - 1) || !BACKREF.test(field.slice(spans[i].start, spans[i].end))) continue;
+    // It would open its paragraph only if everything before it in the paragraph is cut.
+    let j = i - 1;
+    while (j >= 0 && out.has(j) && !breakBefore(j)) j--;
+    if (j < 0 || (out.has(j) && breakBefore(j))) out.add(i);
+  }
   return out;
 }
 
@@ -309,7 +340,11 @@ const hitBy = (r: ClaimRecord, path: string, text: string) =>
 export function headlineKeep(path: string, versions: string[], records: ClaimRecord[], borrow?: { path: string; text: string; others?: string[] }): { text: string; how: "trimmed" | "borrowed" | "draft" | "empty"; from: number; moved?: { start: number; end: number } } {
   // `from` is the index in `versions` as given (0 = newest), so the caller can name it.
   const idx = versions.map((v, i) => (typeof v === "string" && v.trim() && versions.indexOf(v) === i ? i : -1)).filter((i) => i >= 0);
-  const clean = (p: string, v: string) => sentenceSpans(v).filter((sp) => !records.some((r) => firm(r) && hitBy(r, p, v.slice(sp.start, sp.end))));
+  const clean = (p: string, v: string) => {
+    const spans = sentenceSpans(v);
+    const out = dangling(v, spans, new Set(spans.map((sp, i) => (records.some((r) => firm(r) && hitBy(r, p, v.slice(sp.start, sp.end))) ? i : -1)).filter((i) => i >= 0)));
+    return spans.filter((_, i) => !out.has(i));
+  };
   for (const i of idx) {
     const v = versions[i];
     const keep = clean(path, v);
@@ -338,10 +373,101 @@ export function headlineKeep(path: string, versions: string[], records: ClaimRec
     // the repair's "Fifteen years ... to ESPN" floor flag matched the draft's true "Fifteen years ... six newsrooms"
     // by its two-word span).
     const floorOn = (r: ClaimRecord, t: string) => !r.ok && r.floor === true && r.path === path && norm(r.sentence) === norm(t);
-    const sp = sentenceSpans(v).find((x) => !records.some((r) => floorOn(r, v.slice(x.start, x.end)) || (firm(r) && r.kind === "contradicted" && hitBy(r, path, v.slice(x.start, x.end)))));
+    // Not a sentence that opens by pointing back at the ones skipped before it (r6 Maurice A).
+    const sp = sentenceSpans(v).find((x, i) => !(i > 0 && BACKREF.test(v.slice(x.start, x.end))) && !records.some((r) => floorOn(r, v.slice(x.start, x.end)) || (firm(r) && r.kind === "contradicted" && hitBy(r, path, v.slice(x.start, x.end)))));
     if (sp) return { text: v.slice(sp.start, sp.end).trim(), how: "draft", from: last };
   }
   return { text: "", how: "empty", from: -1 };
+}
+
+// ---- Never-empty fallback (12/17 r7) -----------------------------------------------
+
+export const HEADLINE_PATHS = ["screenshot_line", "card_summary", "ovr_rationale", "front_office_fit", "why_this_player", "contract.descriptor", "draft.note"] as const;
+
+/** The first and latest dated roles, how many employers, and the career length, from the résumé alone. */
+export function resumeFacts(careerText: string, now: Date = new Date()): { years: number | null; first: { title: string; org: string } | null; latest: { title: string; org: string } | null; employers: number; firstYear: number | null } {
+  const split = (head: string) => {
+    const bar = head.includes("|");
+    const parts = (bar ? head.split("|") : head.split(",")).map((x) => x.trim()).filter(Boolean);
+    const title = parts[0] ?? "";
+    const org = (bar ? parts[1] : parts.slice(1).find((x) => !/^then\b/i.test(x))) ?? "";
+    return { title, org: org.replace(/\s*\(.*?\)\s*$/, "").trim() };
+  };
+  const rs = roles(careerText, now);
+  const parsed = rs.map((r) => ({ ...split(r.text), year: Math.floor(r.start) })).filter((r) => r.title);
+  const orgs = new Set(parsed.map((r) => norm(r.org)).filter(Boolean));
+  const cy = careerYears(careerText, now);
+  return { years: cy ? cy.years : null, first: parsed[0] ?? null, latest: parsed[parsed.length - 1] ?? null, employers: orgs.size, firstYear: parsed[0]?.year ?? null };
+}
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** One plain, true sentence for a blank headline field, shaped for it. Only the résumé's career length, its first
+ *  and latest dated roles and its employer count go in; no adjectives. With none of those it says the comp's OVR
+ *  band (the same wording as STATUS); with no OVR either, a flat line. Never an empty string. */
+export function neverEmpty(path: string, comp: Comp, careerText: string, now: Date = new Date()): string {
+  const f = resumeFacts(careerText, now);
+  const at = (r: { title: string; org: string }) => (r.org ? `${r.title} at ${r.org}` : r.title);
+  // The span is the whole career and the roles are its ends, said apart: "eighteen seasons from dishwasher to
+  // owner" reads as the climb's length, which can be wrong (12/17 r7 cook: that climb was 11 years).
+  const span = f.years ? `${numberWord(f.years)} seasons on the résumé` : null;
+  const arc = f.first && f.latest && (f.first.title !== f.latest.title || f.first.org !== f.latest.org) ? `starting as ${at(f.first)}, latest as ${at(f.latest)}` : f.latest ? `as ${at(f.latest)}` : null;
+  const emp = f.employers >= 2 ? `${numberWord(f.employers)} employers` : null;
+  const name = String(comp.player_name ?? "").trim();
+  const band = typeof comp.ovr === "number" ? `An overall of ${comp.ovr} puts this career in the ${statusForOvr(comp.ovr)} band.` : "";
+  const flat = "This report rates the career on the résumé as written.";
+  const plain = (withEmp: boolean) => {
+    const head = [span, withEmp && emp ? `across ${emp}` : ""].filter(Boolean).join(" ");
+    return head && arc ? `${head}, ${arc}` : head || arc || "";
+  };
+  let out = "";
+  switch (path) {
+    case "ovr_rationale": { const b = plain(true); out = b ? `${cap(b)}.` : ""; break; }
+    case "screenshot_line": out = arc ? `${cap(arc)}${span ? `, with ${span}` : ""}.` : span ? `${cap(span)}.` : ""; break;
+    case "card_summary": { const b = plain(true); out = b ? `${cap(b)}.` : ""; break; }
+    case "why_this_player": { const b = plain(false); out = b ? `${name ? `${name} is the comp for a career of ` : "The comp fits a career of "}${b}.` : ""; break; }
+    case "front_office_fit": { const b = plain(true); out = b ? `A front office reads ${b}.` : ""; break; }
+    case "contract.descriptor": { const b = plain(false); out = b ? `${cap(b)}.` : ""; if (out && descriptorTierClash(out, comp.ovr ?? 0).length) out = ""; break; }
+    case "draft.note": out = f.first ? `The first dated role on the résumé is ${at(f.first)}${f.firstYear ? `, from ${f.firstYear}` : ""}.` : ""; break;
+  }
+  if (out) return out;
+  if (path === "contract.descriptor" && typeof comp.ovr === "number") return TIER_FALLBACK[tierFamily(statusForOvr(comp.ovr))];
+  return band || flat;
+}
+
+/** Two badge names that say the same thing: equal once lowercased, or sharing at least 70% of their words once
+ *  stopwords and units are out (12/17 r6 nurse: "Cut The ED Wait 4.1 To 2.9" and "Cut ED Wait From 4.1 To 2.9
+ *  Hours" on one report). */
+const BADGE_STOP = new Set(["the", "a", "an", "of", "to", "from", "by", "in", "on", "at", "for", "and", "with", "your", "you", "it", "hours", "hour", "hrs", "years", "year", "percent", "pct", "points"]);
+const badgeWords = (t: string) => new Set((norm(t).match(/\d+(?:\.\d+)?|[a-z][a-z'-]*/g) ?? []).map((w) => w.replace(/'s$/, "")).filter((w) => !BADGE_STOP.has(w)));
+export function sameBadge(a: string, b: string): boolean {
+  if (norm(a) === norm(b)) return true;
+  const A = badgeWords(a), B = badgeWords(b);
+  if (A.size < 2 || B.size < 2) return false;
+  let n = 0;
+  for (const w of A) if (B.has(w)) n++;
+  return n / Math.max(A.size, B.size) >= 0.7;
+}
+
+/** No two badges on a report with the same name. Of a near-duplicate pair, the badge whose name fits its own
+ *  earned_by less gets an earlier version's name for that badge (the repair's, then the draft's) when it is not
+ *  flagged and clashes with no other badge; failing that, a name from its own earned_by, the way the backstop
+ *  names a badge. Returns the badges renamed. */
+export function dedupeBadges(comp: Comp, records: ClaimRecord[], earlier: Comp[] = []): number[] {
+  const fit = (i: number) => { const L = badgeWords(comp.badges[i].label), E = badgeWords(comp.badges[i].earned_by); let n = 0; for (const w of L) if (E.has(w)) n++; return L.size ? n / L.size : 0; };
+  const clashes = (i: number, label: string) => comp.badges.some((b, k) => k !== i && sameBadge(b.label, label));
+  const renamed: number[] = [];
+  for (let i = 0; i < comp.badges.length; i++) {
+    for (let k = i + 1; k < comp.badges.length; k++) {
+      if (!sameBadge(comp.badges[i].label, comp.badges[k].label)) continue;
+      const x = fit(k) <= fit(i) ? k : i;
+      const path = `badges.${x}.label`;
+      const old = earlier.map((c) => c.badges?.[x]?.label).find((l): l is string => typeof l === "string" && !!l.trim() && !clashes(x, l) && !records.some((r) => firm(r) && hitBy(r, path, l)));
+      comp.badges[x].label = old ?? titleCase((comp.badges[x].earned_by.match(/[A-Za-z0-9'’-]+/g) ?? []).slice(0, 4).join(" "));
+      renamed.push(x);
+    }
+  }
+  return renamed;
 }
 
 const titleCase = (t: string) => t.split(/\s+/).map((w) => (w.length > 3 || /^\d/.test(w) ? w[0].toUpperCase() + w.slice(1) : w.toLowerCase())).join(" ");
@@ -350,7 +476,7 @@ const titleCase = (t: string) => t.split(/\s+/).map((w) => (w.length > 3 || /^\d
  *  loses the one (paragraph breaks stay); a strengths or weaknesses entry is dropped while another is left;
  *  a field left with nothing gets the résumé's own closest bullet (a badge whose label had to go too gets a
  *  label made from that bullet). No stock lines. Returns what was cut, for the log. */
-export function backstopClaims(comp: Comp, records: ClaimRecord[], careerText = "", earlier: Comp[] = []): { comp: Comp; cut: Array<{ path: string; text: string; why: string }>; kept: Array<{ path: string; text: string; why: string }> } {
+export function backstopClaims(comp: Comp, records: ClaimRecord[], careerText = "", earlier: Comp[] = [], now: Date = new Date()): { comp: Comp; cut: Array<{ path: string; text: string; why: string }>; kept: Array<{ path: string; text: string; why: string }> } {
   const out = structuredClone(comp);
   const cut = survivors(out, records);
   const kept: Array<{ path: string; text: string; why: string }> = [];
@@ -417,6 +543,16 @@ export function backstopClaims(comp: Comp, records: ClaimRecord[], careerText = 
     const left = out[k].filter((_, i) => !drop[k].has(i));
     out[k] = left.length ? left : out[k].slice(0, 1).map((t, i) => factLine(out, `${k}.${i}`, t, careerText) ?? t);
   }
+  // Never-empty floor (12/17 r7): a headline field that is still blank after every step gets one plain sentence
+  // built from the résumé's own facts. Runs last so nothing above can undo it.
+  for (const path of HEADLINE_PATHS) {
+    if ((path === "contract.descriptor" && !out.contract) || (path === "draft.note" && !out.draft)) continue;
+    if (String(getAt(out, path) ?? "").trim()) continue;
+    const text = neverEmpty(path, out, careerText, now);
+    setAt(out, path, text);
+    kept.push({ path, text, why: "every version was cut or left blank; filled with a plain sentence built from the résumé's facts" });
+  }
+  for (const i of dedupeBadges(out, records, earlier)) kept.push({ path: `badges.${i}.label`, text: out.badges[i].label, why: "renamed: its name nearly matched another badge's" });
   return { comp: out, cut, kept };
 }
 
@@ -626,7 +762,7 @@ export function applyRewrites(comp: Comp, units: RewriteUnit[], reply: string, c
       let label = o.label.trim();
       // Never two badges with one name (12/17 r5c: the cook's rewrite named badge 3 "Prep List Poet", badge 2's
       // label). A clash takes its label from its own earned_by, the way the backstop names a badge.
-      if (out.badges.some((b, i) => i !== Number(badge[1]) && norm(b.label) === norm(label))) label = titleCase((o.earned_by.match(/[A-Za-z0-9'’-]+/g) ?? []).slice(0, 4).join(" "));
+      if (out.badges.some((b, i) => i !== Number(badge[1]) && sameBadge(b.label, label))) label = titleCase((o.earned_by.match(/[A-Za-z0-9'’-]+/g) ?? []).slice(0, 4).join(" "));
       parts.push({ path: `badges.${badge[1]}.label`, text: label, label: true }, { path: `badges.${badge[1]}.earned_by`, text: o.earned_by.trim(), label: false });
     } else {
       if (typeof v !== "string" || !v.trim()) { rejected[u.id] = "missing"; continue; }
@@ -667,7 +803,7 @@ export type ClaimStage = {
 const key = (path: string, text: string) => `${path}\u0000${norm(text)}`;
 
 /** Every code floor, run over some of the comp's sentences. */
-function floors(comp: Comp, careerText: string, answers: Partial<QuizAnswers>, only?: Set<string>): ClaimRecord[] {
+export function floors(comp: Comp, careerText: string, answers: Partial<QuizAnswers>, only?: Set<string>): ClaimRecord[] {
   const sents = claimSentences(comp).filter((x) => !only || only.has(key(x.path, x.text)));
   const inScope = (r: ClaimRecord) => !only || only.has(key(r.path, r.sentence));
   return [
@@ -676,6 +812,8 @@ function floors(comp: Comp, careerText: string, answers: Partial<QuizAnswers>, o
     ...durationClaims(comp, careerText, sents),
     ...answerClaims(comp, answers, sents),
     ...numberClaims(comp, careerText, answers, sents),
+    ...dutyClaims(comp, careerText, answers, sents),
+    ...playerClaims(comp, sents),
   ].map((r) => ({ ...r, floor: true }));
 }
 
